@@ -1,0 +1,159 @@
+/* 趣玩小频道 —— 全站共享样式（首页用；游戏页自带自己的样式） */
+:root {
+  --bg: #f5f5f5;
+  --card: #fff;
+  --text: #2a2233;
+  --sub: #6b6275;
+  --line: #e2e2e2;
+  --accent: #2a2233;
+  --head-fg: #f5f5f5;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1a22;
+    --card: #27242f;
+    --text: #f3eef7;
+    --sub: #aaa2b5;
+    --line: #38333f;
+    --accent: #f3eef7;
+    --head-fg: #1c1a22;
+  }
+}
+* { box-sizing: border-box; }
+html { height: 100%; }
+body {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 16px;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  line-height: 1.6;
+  color: var(--text);
+  background-color: var(--bg);
+}
+
+/* 页头 */
+.site-head {
+  position: relative;
+  text-align: center;
+  padding: 32px 12px 28px;
+  margin-bottom: 20px;
+  border-radius: 20px;
+  color: var(--head-fg);
+  background: var(--text);
+}
+.site-head h1 {
+  margin: 0;
+  font-weight: 900;
+  font-size: clamp(1.2em, 5.5vw, 2.4em);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.site-sub { margin: 6px 0 0; font-size: 0.92em; opacity: 0.75; }
+.lang-select {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+/* 药丸按钮（全站通用：语言下拉、游戏页头按钮） */
+.pill {
+  appearance: none;
+  font: inherit;
+  font-size: 0.85em;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 12px;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.08);
+}
+.pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 游戏列表 */
+main { flex: 1; }
+h2 {
+  font-size: 1.1em;
+  color: var(--sub);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+h2::before { content: ""; width: 6px; height: 1.1em; border-radius: 3px; background: var(--accent); }
+.game-count { font-size: 0.8em; font-weight: normal; }
+
+.games {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+@media (max-width: 560px) {
+  .games { grid-template-columns: repeat(2, 1fr); }
+}
+.games li {
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.04);
+  transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+}
+.games li:hover, .games li:focus-within {
+  transform: translateY(-3px);
+  border-color: var(--accent);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.08);
+}
+.games li:active { transform: translateY(0) scale(0.98); }
+.games li:has(a:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.games .icon { flex-shrink: 0; line-height: 0; }
+.games .icon img {
+  width: 96px;
+  height: 96px;
+  max-width: 100%;
+  border-radius: 20px;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.12);
+  transition: transform 0.2s;
+}
+.games li:hover .icon img { transform: rotate(-6deg) scale(1.05); }
+.games div { line-height: 1.35; min-width: 0; }
+.games div a {
+  display: block;
+  font-size: min(0.78em, 3.4vw);
+  font-weight: bold;
+  line-height: 1.4;
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.games div a::after { content: ""; position: absolute; inset: 0; }
+.games p {
+  display: none;
+  margin: 2px 0 0;
+  font-size: 0.72em;
+  color: var(--sub);
+}
+
+/* 页脚 */
+footer {
+  margin-top: 48px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--line);
+  color: var(--sub);
+  font-size: 0.9em;
+  text-align: center;
+}

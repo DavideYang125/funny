@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7cc4ff"/>
+      <stop offset="0.62" stop-color="#cfeeff"/>
+      <stop offset="1" stop-color="#8fd35c"/>
+    </linearGradient>
+    <linearGradient id="cola" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8a2c17"/>
+      <stop offset="0.5" stop-color="#5a160b"/>
+      <stop offset="1" stop-color="#3a0d06"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#sky)"/>
+  <circle cx="396" cy="104" r="46" fill="#fff6c9" opacity="0.95"/>
+  <path d="M40 404c70-42 140-42 210 0s150 42 222-4v112H40z" fill="#6fbf45" opacity="0.55"/>
+  <!-- 支架 -->
+  <path d="M232 52h48v44h-48z" fill="#4a4550"/>
+  <path d="M230 80h52v18h-52z" fill="#6a6472"/>
+  <!-- 摆臂 -->
+  <g stroke="#5b5563" stroke-width="17" stroke-linecap="round" fill="none">
+    <path d="M256 96 L330 186"/>
+    <path d="M330 186 L262 284"/>
+    <path d="M262 284 L330 358"/>
+  </g>
+  <g fill="#3c3742">
+    <circle cx="330" cy="186" r="17"/>
+    <circle cx="262" cy="284" r="17"/>
+    <circle cx="330" cy="358" r="17"/>
+  </g>
+  <!-- 可乐瓶 -->
+  <g transform="rotate(-18 330 358)">
+    <rect x="308" y="352" width="44" height="30" rx="8" fill="url(#cola)"/>
+    <rect x="313" y="378" width="34" height="96" rx="14" fill="url(#cola)"/>
+    <rect x="313" y="400" width="34" height="44" rx="6" fill="#d8232a"/>
+    <rect x="316" y="410" width="28" height="6" rx="3" fill="#fff" opacity="0.9"/>
+    <rect x="319" y="423" width="22" height="5" rx="2.5" fill="#fff" opacity="0.75"/>
+    <rect x="315" y="344" width="30" height="18" rx="6" fill="#d8232a"/>
+    <rect x="308" y="388" width="10" height="54" rx="5" fill="#fff" opacity="0.16"/>
+  </g>
+  <!-- 喷气 -->
+  <g fill="#fff" opacity="0.85">
+    <circle cx="300" cy="470" r="10"/>
+    <circle cx="330" cy="486" r="7"/>
+    <circle cx="356" cy="466" r="5"/>
+  </g>
+</svg>

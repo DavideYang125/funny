@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>可乐摆锤</title>
+  <link rel="icon" href="./icon.svg">
+  <link rel="stylesheet" href="../../style.css">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      max-width: none;
+      height: 100%;
+      overflow: hidden;
+      background: #9ed6ff;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #cv {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+    /* 顶部公共栏（common.js renderHeader 注入） */
+    .game-head {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: calc(10px + env(safe-area-inset-top)) 12px 0;
+      pointer-events: none;
+    }
+    .game-head .pill {
+      pointer-events: auto;
+      text-decoration: none;
+      font-size: 0.9em;
+      backdrop-filter: blur(6px);
+      background: rgb(255 255 255 / 0.82);
+    }
+    .hbtns { display: flex; gap: 8px; }
+
+    #hint {
+      position: fixed;
+      left: 50%;
+      bottom: calc(26px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 9;
+      width: max-content;
+      max-width: min(86vw, 420px);
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgb(20 20 30 / 0.55);
+      color: #fff;
+      font-size: 0.95em;
+      text-align: center;
+      backdrop-filter: blur(6px);
+      transition: opacity 0.4s;
+      pointer-events: none;
+    }
+    #hint.off { opacity: 0; }
+
+    #hud {
+      position: fixed;
+      top: calc(64px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9;
+      color: #fff;
+      font-weight: 900;
+      font-size: clamp(1.6em, 7vw, 2.6em);
+      letter-spacing: 0.01em;
+      text-shadow: 0 2px 12px rgb(0 0 0 / 0.45), 0 0 2px rgb(0 0 0 / 0.4);
+      opacity: 0;
+      transition: opacity 0.25s;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    #hud.on { opacity: 1; }
+
+    #panel {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: none;
+      place-items: center;
+      padding: 20px;
+      background: rgb(10 12 24 / 0.28);
+      backdrop-filter: blur(4px);
+    }
+    #panel.on { display: grid; }
+    .card {
+      width: min(88vw, 340px);
+      padding: 26px 26px 22px;
+      border-radius: 24px;
+      background: var(--card);
+      color: var(--text);
+      text-align: center;
+      box-shadow: 0 18px 50px rgb(0 0 0 / 0.3);
+      animation: pop-in 0.32s cubic-bezier(0.2, 1.6, 0.4, 1);
+    }
+    @keyframes pop-in {
+      from { transform: scale(0.72); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .rlabel { margin: 0 0 2px; color: var(--sub); font-size: 0.95em; }
+    .rheight {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 6px;
+      margin: 0 0 2px;
+      font-weight: 900;
+      font-size: clamp(2.6em, 13vw, 4em);
+      line-height: 1.1;
+      letter-spacing: -0.01em;
+    }
+    .runit { font-size: 0.36em; font-weight: bold; color: var(--sub); }
+    .rbest { margin: 2px 0 0; color: var(--sub); font-size: 0.9em; }
+    .rnew {
+      margin: 6px 0 0;
+      font-weight: bold;
+      color: #e8453c;
+      font-size: 0.95em;
+      min-height: 1.4em;
+    }
+    .rnew[hidden] { display: none; }
+    .rbtns { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
+    .rbtns .pill {
+      padding: 10px 20px;
+      font-size: 1em;
+      font-weight: bold;
+    }
+    #retry { background: var(--text); color: var(--card); border-color: var(--text); }
+  </style>
+</head>
+<body>
+  <canvas id="cv" aria-label="cola pendulum game"></canvas>
+  <div id="hint"></div>
+  <div id="hud"></div>
+
+  <div id="panel" role="dialog" aria-modal="true">
+    <div class="card">
+      <p class="rlabel" id="r-label"></p>
+      <div class="rheight"><span id="r-num">0</span><span class="runit" id="r-unit"></span></div>
+      <p class="rbest" id="r-best"></p>
+      <p class="rnew" id="r-new" hidden></p>
+      <div class="rbtns">
+        <button id="retry" class="pill" type="button"></button>
+        <button id="share" class="pill" type="button"></button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { start } from './main.js';
+
+    const L = {
+      zh: {
+        title: '可乐摆锤',
+        back: '← 返回首页',
+        chargeHint: '抓住摆锤，甩起来！越猛飞得越高',
+        result: '飞了',
+        unit: '米',
+        best: h => `最佳 ${h} 米`,
+        newBest: '新纪录！',
+        retry: '再来一次',
+        shareBtn: '分享',
+        share: h => `我在《可乐摆锤》里把可乐喷上了 ${h} 米！`,
+      },
+      en: {
+        title: 'Cola Pendulum',
+        back: '← Back',
+        chargeHint: 'Grab the pendulum and swing it! Wilder swings fly higher',
+        result: 'You flew',
+        unit: 'm',
+        best: h => `Best ${h} m`,
+        newBest: 'New record!',
+        retry: 'Play again',
+        shareBtn: 'Share',
+        share: h => `I launched a cola bottle ${h} m high in Cola Pendulum!`,
+      },
+    };
+
+    start(L);
+  </script>
+</body>
+</html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>弹弓黑白棋</title>
+  <link rel="icon" href="./icon.svg">
+  <link rel="stylesheet" href="../../style.css">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      max-width: none;
+      height: 100%;
+      overflow: hidden;
+      background: #e8d9bd;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #cv {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+    .game-head {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: calc(10px + env(safe-area-inset-top)) 12px 0;
+      pointer-events: none;
+    }
+    .game-head .pill {
+      pointer-events: auto;
+      text-decoration: none;
+      font-size: 0.9em;
+      backdrop-filter: blur(6px);
+      background: rgb(255 255 255 / 0.85);
+    }
+    .hbtns { display: flex; gap: 8px; }
+
+    #status {
+      position: fixed;
+      left: 50%;
+      top: calc(60px + env(safe-area-inset-top));
+      transform: translateX(-50%);
+      z-index: 9;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgb(28 24 20 / 0.55);
+      color: #fff;
+      font-weight: 800;
+      font-size: clamp(0.95em, 4vw, 1.15em);
+      backdrop-filter: blur(6px);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    #hint {
+      position: fixed;
+      left: 50%;
+      bottom: calc(22px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 9;
+      width: max-content;
+      max-width: min(88vw, 440px);
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgb(28 24 20 / 0.5);
+      color: #fff;
+      font-size: 0.9em;
+      text-align: center;
+      backdrop-filter: blur(6px);
+      transition: opacity 0.4s;
+      pointer-events: none;
+    }
+    #hint.off { opacity: 0; }
+
+    #panel {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: none;
+      place-items: center;
+      padding: 20px;
+      background: rgb(10 12 24 / 0.28);
+      backdrop-filter: blur(4px);
+    }
+    #panel.on { display: grid; }
+    .card {
+      width: min(88vw, 350px);
+      padding: 26px 26px 22px;
+      border-radius: 24px;
+      background: var(--card);
+      color: var(--text);
+      text-align: center;
+      box-shadow: 0 18px 50px rgb(0 0 0 / 0.3);
+      animation: pop-in 0.32s cubic-bezier(0.2, 1.6, 0.4, 1);
+    }
+    @keyframes pop-in {
+      from { transform: scale(0.72); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .rlabel { margin: 0 0 6px; color: var(--sub); font-size: 0.95em; }
+    .rresult { margin: 0 0 10px; font-weight: 900; font-size: clamp(1.6em, 8vw, 2.2em); }
+    .rcount { margin: 0 0 4px; font-weight: 800; font-size: 1.1em; }
+    .rbtns { display: flex; gap: 10px; justify-content: center; margin-top: 18px; }
+    .rbtns .pill { padding: 10px 20px; font-size: 1em; font-weight: bold; }
+    #again { background: var(--text); color: var(--card); border-color: var(--text); }
+  </style>
+</head>
+<body>
+  <canvas id="cv" aria-label="slingshot reversi"></canvas>
+  <div id="status"></div>
+  <div id="hint"></div>
+
+  <div id="panel" role="dialog" aria-modal="true">
+    <div class="card">
+      <p class="rlabel" id="r-label"></p>
+      <p class="rresult" id="r-result"></p>
+      <p class="rcount" id="r-count"></p>
+      <div class="rbtns">
+        <button id="share" class="pill" type="button"></button>
+        <button id="again" class="pill" type="button"></button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { start } from './main.js';
+
+    const L = {
+      zh: {
+        title: '弹弓黑白棋',
+        back: '← 返回首页',
+        hint: '按住屏幕往后拉，松手把黑棋射出去；夹住对方棋子就翻面',
+        yourTurn: '你的回合',
+        catTurn: '猫的回合',
+        win: '你赢了！',
+        lose: '你输了…',
+        draw: '平局',
+        result: '对局结束',
+        count: (b, w) => `黑 ${b} · 白 ${w}`,
+        shareBtn: '分享',
+        share: (b, w, r) => `在《弹弓黑白棋》里我${r}，黑 ${b} 白 ${w}！`,
+        playAgain: '再来一局',
+      },
+      en: {
+        title: 'Kinda Reversi',
+        back: '← Back',
+        hint: 'Press, pull back and release to shoot a black stone. Sandwich stones to flip them',
+        yourTurn: 'Your turn',
+        catTurn: "Cat's turn",
+        win: 'You win!',
+        lose: 'You lose…',
+        draw: 'Draw',
+        result: 'Game over',
+        count: (b, w) => `Black ${b} · White ${w}`,
+        shareBtn: 'Share',
+        share: (b, w, r) => `I ${r} in Kinda Reversi — Black ${b}, White ${w}!`,
+        playAgain: 'Play again',
+      },
+    };
+
+    start(L);
+  </script>
+</body>
+</html>

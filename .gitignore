@@ -1,0 +1,5 @@
+node_modules/
+vendor/three/
+*.log
+.playwright-mcp/
+.DS_Store

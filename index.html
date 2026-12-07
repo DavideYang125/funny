@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>趣玩小频道</title>
+  <meta name="description" content="免费即玩的浏览器小游戏合集：可乐摆锤、无限气泡膜、小猫揉面包、弹弓黑白棋">
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-head">
+    <h1 data-i18n="site.title">趣玩小频道</h1>
+    <p class="site-sub" data-i18n="site.sub">软软糯糯的解压小游戏，点开就玩</p>
+    <select id="lang" class="pill lang-select" aria-label="Language">
+      <option value="zh">中文</option>
+      <option value="en">English</option>
+    </select>
+  </header>
+
+  <main>
+    <h2><span data-i18n="site.list">游戏一览</span> <span id="game-count" class="game-count"></span></h2>
+    <ul class="games">
+      <li data-tags="skill">
+        <a class="icon" href="games/cola-pendulum/"><img src="games/cola-pendulum/icon.svg" alt="" width="96" height="96" loading="lazy"></a>
+        <div>
+          <a href="games/cola-pendulum/"><span data-i18n="game.cola-pendulum">可乐摆锤</span></a>
+          <p data-i18n="game.cola-pendulum.desc">甩起三重摆，把可乐喷上太空比高度</p>
+        </div>
+      </li>
+      <li data-tags="toy">
+        <a class="icon" href="games/bubble-cushion/"><img src="games/bubble-cushion/icon.svg" alt="" width="96" height="96" loading="lazy"></a>
+        <div>
+          <a href="games/bubble-cushion/"><span data-i18n="game.bubble-cushion">无限气泡膜</span></a>
+          <p data-i18n="game.bubble-cushion.desc">捏不完的气泡包装纸，一个一个啵</p>
+        </div>
+      </li>
+      <li data-tags="toy">
+        <a class="icon" href="games/cat-knead/"><img src="games/cat-knead/icon.svg" alt="" width="96" height="96" loading="lazy"></a>
+        <div>
+          <a href="games/cat-knead/"><span data-i18n="game.cat-knead">小猫揉面包</span></a>
+          <p data-i18n="game.cat-knead.desc">猫爪踩奶揉面团，揉好烤成香面包</p>
+        </div>
+      </li>
+      <li data-tags="versus">
+        <a class="icon" href="games/kinda-reversi/"><img src="games/kinda-reversi/icon.svg" alt="" width="96" height="96" loading="lazy"></a>
+        <div>
+          <a href="games/kinda-reversi/"><span data-i18n="game.kinda-reversi">弹弓黑白棋</span></a>
+          <p data-i18n="game.kinda-reversi.desc">用弹弓打棋子的黑白棋，对战一只猫</p>
+        </div>
+      </li>
+    </ul>
+  </main>
+
+  <footer>
+    <p>© 2026 <span data-i18n="site.title">趣玩小频道</span></p>
+  </footer>
+
+  <!-- common.js 由 Task 2 接管（initI18n + #lang 绑定） -->
+  <script>
+    // 图标还没做的游戏：占位圆角块代替裂图（游戏做完后自然消失）
+    document.querySelectorAll('.games .icon img').forEach(img => {
+      img.addEventListener('error', () => {
+        img.style.display = 'none';
+        const ph = document.createElement('div');
+        ph.style.cssText = 'width:96px;height:96px;border-radius:20px;background:linear-gradient(135deg,#f08a2c,#e8453c)';
+        img.replaceWith(ph);
+      });
+    });
+  </script>
+  <script type="module">
+    import { initI18n } from './common.js';
+    const i18n = initI18n({}); // 全站词条已内置；首页无额外词条
+    const updCount = () => {
+      document.getElementById('game-count').textContent = i18n.t('site.count', document.querySelectorAll('.games li').length);
+    };
+    updCount();
+    document.addEventListener('langchange', updCount);
+  </script>
+</body>
+</html>

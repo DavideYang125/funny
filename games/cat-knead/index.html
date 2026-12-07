@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>小猫揉面包</title>
+  <link rel="icon" href="./icon.svg">
+  <link rel="stylesheet" href="../../style.css">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      max-width: none;
+      height: 100%;
+      overflow: hidden;
+      background: #f4e8d8;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #cv {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+    .game-head {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: calc(10px + env(safe-area-inset-top)) 12px 0;
+      pointer-events: none;
+    }
+    .game-head .pill {
+      pointer-events: auto;
+      text-decoration: none;
+      font-size: 0.9em;
+      backdrop-filter: blur(6px);
+      background: rgb(255 255 255 / 0.82);
+    }
+    .hbtns { display: flex; gap: 8px; }
+
+    #hint {
+      position: fixed;
+      left: 50%;
+      bottom: calc(96px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 9;
+      width: max-content;
+      max-width: min(88vw, 430px);
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgb(30 22 16 / 0.5);
+      color: #fff;
+      font-size: 0.92em;
+      text-align: center;
+      backdrop-filter: blur(6px);
+      transition: opacity 0.4s;
+      pointer-events: none;
+    }
+    #hint.off { opacity: 0; }
+
+    #toast {
+      position: fixed;
+      left: 50%;
+      top: calc(70px + env(safe-area-inset-top));
+      transform: translate(-50%, -8px);
+      z-index: 9;
+      padding: 9px 18px;
+      border-radius: 999px;
+      background: rgb(255 255 255 / 0.9);
+      color: #4a3628;
+      font-weight: 800;
+      box-shadow: 0 6px 20px rgb(0 0 0 / 0.15);
+      opacity: 0;
+      transition: opacity 0.35s, transform 0.35s;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    #toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+    #controls {
+      position: fixed;
+      left: 50%;
+      bottom: calc(24px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 9;
+      display: flex;
+      gap: 10px;
+    }
+    #controls .pill {
+      padding: 10px 24px;
+      font-size: 1.02em;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+    #bake[hidden] { display: none; }
+    #bake {
+      background: #4a3628;
+      color: #fff;
+      border-color: #4a3628;
+    }
+    #bake:disabled { opacity: 0.55; }
+    #share[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="cv" aria-label="kneading cat"></canvas>
+  <div id="hint"></div>
+  <div id="toast"></div>
+  <div id="controls">
+    <button id="bake" class="pill" type="button"></button>
+    <button id="share" class="pill" type="button" hidden></button>
+  </div>
+
+  <script type="module">
+    import { start } from './main.js';
+
+    const L = {
+      zh: {
+        title: '小猫揉面包',
+        back: '← 返回首页',
+        hint: '按住屏幕，猫爪会一下一下地揉面团',
+        bake: '送进烤箱',
+        baked: '面包烤好啦！戳一戳',
+        share: '保存照片',
+        shareText: '我在《小猫揉面包》里烤了一只面包！',
+      },
+      en: {
+        title: 'Kneading Cat',
+        back: '← Back',
+        hint: 'Press and hold — the cat kneads the dough',
+        bake: 'Bake it',
+        baked: 'Bread is ready! Poke it',
+        share: 'Save photo',
+        shareText: 'I baked a loaf in Kneading Cat!',
+      },
+    };
+
+    start(L);
+  </script>
+</body>
+</html>
