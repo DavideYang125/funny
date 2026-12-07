@@ -1,14 +1,17 @@
 // games/kinda-reversi/main.js — 榻榻米房间、弹弓、猫对手
-// 规则与飞行结算全部在 core.js；这里只做场景、演出与回合驱动。
+// 物理与结算全部在 core.js；这里只做场景、演出与回合驱动。
+// 棋子是双面的（黑上白下），翻面就是真实地翻个身；棋子全部静止后才开始结算。
 import * as THREE from '../../vendor/three/build/three.module.js';
 import { RoomEnvironment } from '../../vendor/three/addons/environments/RoomEnvironment.js';
 import { initI18n, renderHeader, makeAudio, preventLongPressDefaults } from '../../common.js';
-import { createGame, landingFor, BOARD_HALF, STONE_RADIUS } from './core.js';
+import {
+  createGame, BOARD_HALF, STONE_RADIUS, STONE_H, BOARD_TOP, FLOOR_Y,
+  LAUNCH_Y, PLAYER_Z, SHOTS_PER_SIDE,
+} from './core.js';
 
-const BOARD_TOP = 1.0;
-const STONE_Y = BOARD_TOP + 0.075;
-const MAX_PULL_PX = 240;
+const STEP = 1 / 120;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const rel = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function start(L) {
   const i18n = initI18n({ zh: L.zh, en: L.en });
@@ -26,9 +29,6 @@ export function start(L) {
   const shareBtn = document.getElementById('share');
   const againBtn = document.getElementById('again');
 
-  let lang = i18n.lang;
-  const fmt = n => new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'zh-CN').format(n);
-
   // ---------- 渲染器 / 相机 ----------
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -41,26 +41,25 @@ export function start(L) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xdfcfae);
-  // 室内环境反射：让棋子、木台和猫的材质更有质感
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   pmrem.dispose();
 
   const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 120);
   camera.position.set(0, 14.5, 11.5);
-  camera.lookAt(0, 0.7, -0.2);
+  camera.lookAt(0, 0.8, -0.6);
 
   scene.add(new THREE.HemisphereLight(0xfff7e8, 0x9b8458, 0.55));
   const key = new THREE.DirectionalLight(0xfff2dc, 1.7);
   key.position.set(6, 15, 9);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
-  key.shadow.camera.left = -10;
-  key.shadow.camera.right = 10;
-  key.shadow.camera.top = 12;
-  key.shadow.camera.bottom = -12;
+  key.shadow.camera.left = -11;
+  key.shadow.camera.right = 11;
+  key.shadow.camera.top = 14;
+  key.shadow.camera.bottom = -14;
   key.shadow.camera.near = 1;
-  key.shadow.camera.far = 40;
+  key.shadow.camera.far = 45;
   key.shadow.bias = -0.0006;
   scene.add(key);
   const fill = new THREE.DirectionalLight(0xdfeaff, 0.35);
@@ -74,37 +73,24 @@ export function start(L) {
     const g = c.getContext('2d');
     g.fillStyle = '#d9c88f';
     g.fillRect(0, 0, 512, 512);
-    // 草席细编织：细密横向纹理 + 深浅交替
     for (let y = 0; y < 512; y += 4) {
       const a = 0.05 + (y % 8 === 0 ? 0.09 : 0.03);
       g.strokeStyle = `rgba(120,104,58,${a})`;
       g.lineWidth = 2;
-      g.beginPath();
-      g.moveTo(0, y);
-      g.lineTo(512, y);
-      g.stroke();
+      g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke();
       g.strokeStyle = `rgba(255,246,214,${a * 0.8})`;
-      g.beginPath();
-      g.moveTo(0, y + 2);
-      g.lineTo(512, y + 2);
-      g.stroke();
+      g.beginPath(); g.moveTo(0, y + 2); g.lineTo(512, y + 2); g.stroke();
     }
-    // 竖直草纤维
     for (let x = 0; x < 512; x += 7) {
       g.strokeStyle = `rgba(130,112,66,${0.025 + Math.random() * 0.04})`;
       g.lineWidth = 1;
-      g.beginPath();
-      g.moveTo(x + Math.random() * 2, 0);
-      g.lineTo(x + Math.random() * 2, 512);
-      g.stroke();
+      g.beginPath(); g.moveTo(x + Math.random() * 2, 0); g.lineTo(x + Math.random() * 2, 512); g.stroke();
     }
-    // 编织接缝（横向长条）
     for (let y = 0; y < 512; y += 128) {
       g.strokeStyle = 'rgba(110,94,52,0.18)';
       g.lineWidth = 3;
       g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke();
     }
-    // 席边黑边条（右、下两条，重复后形成榻榻米分格）
     g.fillStyle = '#3b3327';
     g.fillRect(498, 0, 14, 512);
     g.fillRect(0, 498, 512, 14);
@@ -113,7 +99,7 @@ export function start(L) {
     g.fillRect(0, 492, 512, 6);
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(4, 8);
+    tex.repeat.set(4, 9);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
     return tex;
@@ -126,13 +112,10 @@ export function start(L) {
   floor.receiveShadow = true;
   scene.add(floor);
 
-  // ---------- 方形绿毡棋盘（木台 + 毡面 + 网格） ----------
-  const boardSize = BOARD_HALF * 2; // 9
-  const woodMatBoard = new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.75 });
-  const boardBase = new THREE.Mesh(
-    new THREE.BoxGeometry(boardSize + 0.8, 0.86, boardSize + 0.8),
-    woodMatBoard
-  );
+  // ---------- 方形绿毡棋盘（木台 + 毡面 + 8×8 线 + 四星） ----------
+  const boardSize = BOARD_HALF * 2;
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.75 });
+  const boardBase = new THREE.Mesh(new THREE.BoxGeometry(boardSize + 0.8, 0.86, boardSize + 0.8), woodMat);
   boardBase.position.y = 0.45;
   boardBase.castShadow = true;
   boardBase.receiveShadow = true;
@@ -153,21 +136,30 @@ export function start(L) {
     const g = c.getContext('2d');
     g.fillStyle = '#2f7d4f';
     g.fillRect(0, 0, 1024, 1024);
-    // 毡面噪点
+    const gr = g.createRadialGradient(512, 512, 140, 512, 512, 730);
+    gr.addColorStop(0, 'rgba(140,230,160,.10)');
+    gr.addColorStop(1, 'rgba(0,30,10,.30)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 1024, 1024);
     for (let i = 0; i < 14000; i++) {
-      g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},${Math.random() * 0.03})`;
-      g.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2);
+      g.fillStyle = `rgba(${Math.random() < 0.5 ? '8,40,20' : '110,200,130'},${Math.random() * 0.22})`;
+      g.fillRect(Math.random() * 1024, Math.random() * 1024, 1.5, 1);
     }
-    // 18×18 棋盘线
-    const n = 18;
-    const step = 1024 / n;
+    // 8×8 棋盘线
+    const n = 8, step = 1024 / n;
     g.strokeStyle = '#1d4a32';
     g.lineWidth = 4;
     for (let i = 1; i < n; i++) {
       g.beginPath(); g.moveTo(i * step, 0); g.lineTo(i * step, 1024); g.stroke();
       g.beginPath(); g.moveTo(0, i * step); g.lineTo(1024, i * step); g.stroke();
     }
-    // 外框
+    // 四个星位（离边两格）
+    g.fillStyle = '#1d4a32';
+    for (const a of [-2, 2]) for (const b of [-2, 2]) {
+      g.beginPath();
+      g.arc((a / n + 0.5) * 1024, (b / n + 0.5) * 1024, 9, 0, Math.PI * 2);
+      g.fill();
+    }
     g.lineWidth = 14;
     g.strokeRect(7, 7, 1010, 1010);
     const tex = new THREE.CanvasTexture(c);
@@ -184,134 +176,171 @@ export function start(L) {
   felt.receiveShadow = true;
   scene.add(felt);
 
-  // ---------- 棋子 ----------
-  const stoneGeo = new THREE.CylinderGeometry(STONE_RADIUS * 0.96, STONE_RADIUS * 0.96, 0.11, 28);
+  // ---------- 棋子（双面：黑面 + 白面，翻面是真实转身） ----------
+  const stoneHalfGeo = new THREE.CylinderGeometry(STONE_RADIUS * 0.96, STONE_RADIUS * 0.93, STONE_H / 2, 28);
+  const stoneFullGeo = new THREE.CylinderGeometry(STONE_RADIUS * 0.96, STONE_RADIUS * 0.93, STONE_H, 24);
   const blackMat = new THREE.MeshStandardMaterial({ color: 0x17171c, roughness: 0.32, metalness: 0.15 });
   const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf4efe4, roughness: 0.45 });
 
-  const meshOf = new Map();
-  const flipAnims = new Map(); // stone -> t (0..0.4)
+  function makeStoneGroup() {
+    const g = new THREE.Group();
+    g.rotation.order = 'YXZ';
+    const top = new THREE.Mesh(stoneHalfGeo, blackMat);
+    top.position.y = STONE_H / 4;
+    const bot = new THREE.Mesh(stoneHalfGeo, whiteMat);
+    bot.position.y = -STONE_H / 4;
+    bot.rotation.x = Math.PI;
+    for (const m of [top, bot]) { m.castShadow = true; m.receiveShadow = true; g.add(m); }
+    g.visible = false;
+    scene.add(g);
+    return g;
+  }
+  const meshPool = [];
+  for (let i = 0; i < 44; i++) meshPool.push(makeStoneGroup());
+  const meshMap = new Map();
 
-  function syncStones() {
-    const all = core.stones();
-    for (const s of all) {
-      let m = meshOf.get(s);
-      if (!m) {
-        m = new THREE.Mesh(stoneGeo, s.color === 'b' ? blackMat : whiteMat);
-        scene.add(m);
-        meshOf.set(s, m);
+  function syncStones(alpha) {
+    for (const s of core.stones()) {
+      if (!s.live) {
+        const m = meshMap.get(s);
+        if (m) { m.visible = false; meshMap.delete(s); }
+        continue;
       }
-      const fa = flipAnims.get(s);
-      m.material = s.color === 'b' ? blackMat : whiteMat;
-      m.visible = s.on && !s.flying;
-      m.castShadow = true;
-      m.position.set(s.x, STONE_Y + (fa ? Math.sin((fa / 0.4) * Math.PI) * 0.45 : 0), s.z);
-      m.rotation.x = fa ? (fa / 0.4) * Math.PI : 0;
+      let m = meshMap.get(s);
+      if (!m) {
+        m = meshPool.find(g => !g.visible);
+        if (!m) continue; // 池满（理论到不了）
+        meshMap.set(s, m);
+      }
+      m.visible = true;
+      m.position.set(s.px + (s.x - s.px) * alpha, s.py + (s.y - s.py) * alpha, s.pz + (s.z - s.pz) * alpha);
+      m.rotation.set(s.ang, s.yaw, 0);
+      m.scale.setScalar(s.shrink);
     }
   }
 
-  // ---------- 弹弓 ----------
-  const sling = new THREE.Group();
-  sling.position.set(0, 2.3, 6.8);
-  sling.scale.setScalar(1.3);
-  scene.add(sling);
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.85 });
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.7, 12), woodMat);
-  handle.position.y = -0.85;
-  sling.add(handle);
-  const tipL = new THREE.Vector3(-0.3, 0.22, 0);
-  const tipR = new THREE.Vector3(0.3, 0.22, 0);
-  for (const tip of [tipL, tipR]) {
-    const prong = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.62, 10), woodMat);
-    prong.position.set(tip.x / 2, tip.y / 2, 0);
-    prong.rotation.z = tip.x < 0 ? 0.48 : -0.48;
-    sling.add(prong);
+  // ---------- 弹弓（地上立的小弹弓，两边各一座） ----------
+  const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x4a2f1c, roughness: 0.7 });
+  const leatherMat = new THREE.MeshStandardMaterial({ color: 0x6d3f28, roughness: 0.9 });
+  const rubberMat = new THREE.MeshStandardMaterial({ color: 0xc8452e, roughness: 0.55 });
+  const cylY = new THREE.CylinderGeometry(1, 1, 1, 8);
+  const _up = new THREE.Vector3(0, 1, 0), _v = new THREE.Vector3(), _w = new THREE.Vector3();
+  function setSeg(m, a, b, r) {
+    _v.subVectors(b, a);
+    const len = _v.length();
+    m.position.addVectors(a, b).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(_up, _v.divideScalar(len || 1));
+    m.scale.set(r, len, r);
   }
-  const pouch = new THREE.Mesh(
-    new THREE.SphereGeometry(0.12, 12, 10),
-    new THREE.MeshStandardMaterial({ color: 0x6d3f28, roughness: 0.9 })
-  );
-  sling.add(pouch);
 
-  const bandMat = new THREE.LineBasicMaterial({ color: 0xb0342a });
-  const bandGeoL = new THREE.BufferGeometry().setFromPoints([tipL, tipL]);
-  const bandGeoR = new THREE.BufferGeometry().setFromPoints([tipR, tipR]);
-  const bandL = new THREE.Line(bandGeoL, bandMat);
-  const bandR = new THREE.Line(bandGeoR, bandMat);
-  sling.add(bandL, bandR);
-
-  const pouchTarget = new THREE.Vector3(0, 0.12, 0);
-  let heldStone = null;
-  function updateSling(pullX = 0, pullY = 0) {
-    pouchTarget.set(
-      clamp(pullX * 0.004, -0.55, 0.55),
-      0.12 - clamp(pullY, 0, 400) * 0.0012,
-      clamp(Math.hypot(pullX, pullY) * 0.0035, 0, 0.95)
-    );
-    pouch.position.copy(pouchTarget);
-    if (heldStone) heldStone.position.copy(pouchTarget);
-    const l = bandGeoL.attributes.position;
-    l.setXYZ(0, tipL.x, tipL.y, tipL.z);
-    l.setXYZ(1, pouchTarget.x, pouchTarget.y, pouchTarget.z);
-    l.needsUpdate = true;
-    const r = bandGeoR.attributes.position;
-    r.setXYZ(0, tipR.x, tipR.y, tipR.z);
-    r.setXYZ(1, pouchTarget.x, pouchTarget.y, pouchTarget.z);
-    r.needsUpdate = true;
+  function makeSling(who) {
+    const g = new THREE.Group();
+    g.position.set(0, 0, who * PLAYER_Z);
+    g.rotation.y = who === 1 ? 0 : Math.PI;
+    scene.add(g);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.08, 0.5), darkWoodMat);
+    base.position.y = 0.04;
+    base.castShadow = true;
+    g.add(base);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 1.06, 10), woodMat);
+    stem.position.y = 0.61;
+    stem.castShadow = true;
+    g.add(stem);
+    const tips = [];
+    for (const sx of [-1, 1]) {
+      const prong = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.045, 0.5, 10), woodMat);
+      prong.position.set(sx * 0.12, 1.28, 0);
+      prong.rotation.z = sx * -0.55;
+      prong.castShadow = true;
+      g.add(prong);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), woodMat);
+      knob.position.set(sx * 0.24, 1.34, 0);
+      knob.castShadow = true;
+      g.add(knob);
+      tips.push(new THREE.Vector3(sx * 0.24, 1.34, 0));
+    }
+    const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.12), leatherMat);
+    pouch.castShadow = true;
+    g.add(pouch);
+    const bands = [0, 1].map(() => {
+      const m = new THREE.Mesh(cylY, rubberMat);
+      m.castShadow = true;
+      g.add(m);
+      return m;
+    });
+    // 待发射的双面棋子
+    const held = makeStoneGroup();
+    held.visible = false;
+    g.add(held);
+    return {
+      who, g, tips, pouch, bands, held,
+      yaw: who === 1 ? 0 : Math.PI,
+      pull: 0, pv: 0, holding: false, hold: 0, lastCreak: 0, loaded: null,
+    };
   }
-  updateSling(0, 0);
+  const slingB = makeSling(1);
+  const slingW = makeSling(-1);
 
-  // 弹弓上待发的黑子（按下才出现）
-  heldStone = new THREE.Mesh(stoneGeo, blackMat);
-  heldStone.scale.setScalar(0.92);
-  heldStone.position.copy(pouchTarget);
-  heldStone.visible = false;
-  sling.add(heldStone);
+  function loadSling(sl, color) {
+    sl.loaded = color;
+    sl.holding = false;
+    sl.hold = 0;
+    sl.held.visible = true;
+    sl.held.rotation.set(color === 'b' ? 0 : Math.PI, 0, 0);
+    updatePiles();
+  }
 
-  // 画面近处的棋子堆（纯装饰，不参与对局）
-  function makeStoneStack(color, x, z, n) {
+  function poseSling(sl) {
+    sl.g.rotation.y = sl.yaw;
+    const py = LAUNCH_Y - Math.max(0, sl.pull) * 0.12;
+    const pz = sl.pull * 1.5;
+    sl.pouch.position.set(0, py, pz);
+    sl.pouch.rotation.x = -Math.max(0, sl.pull) * 0.15;
+    sl.held.position.set(0, py + 0.06, pz);
+    for (let k = 0; k < 2; k++) {
+      _w.set(k ? 0.17 : -0.17, py, pz);
+      setSeg(sl.bands[k], sl.tips[k], _w, 0.045 * (1 - Math.max(0, sl.pull) * 0.35));
+    }
+  }
+
+  // ---------- 弹弓两侧的棋子堆（剩余发数） ----------
+  function makePile(color, x, z) {
+    const arr = [];
     const mat = color === 'b' ? blackMat : whiteMat;
-    for (let i = 0; i < n; i++) {
-      const m = new THREE.Mesh(stoneGeo, mat);
-      m.position.set(x + (Math.random() - 0.5) * 0.05, 0.06 + i * 0.113, z + (Math.random() - 0.5) * 0.05);
+    for (let i = 0; i < SHOTS_PER_SIDE; i++) {
+      const m = new THREE.Mesh(stoneFullGeo, mat);
+      m.position.set(x + (Math.random() - 0.5) * 0.05, FLOOR_Y + STONE_H / 2 + i * STONE_H * 1.02, z + (Math.random() - 0.5) * 0.05);
       m.rotation.y = Math.random() * Math.PI;
       m.castShadow = true;
       scene.add(m);
+      arr.push(m);
     }
+    return arr;
   }
-  makeStoneStack('w', -2.75, 6.15, 7);
-  makeStoneStack('b', 2.75, 6.15, 7);
-  {
-    const stray = new THREE.Mesh(stoneGeo, whiteMat);
-    stray.position.set(-3.7, 0.06, 5.35);
-    stray.rotation.y = 0.7;
-    stray.castShadow = true;
-    scene.add(stray);
+  const pileB = makePile('b', -2.6, 6.15);
+  const pileW = makePile('w', 2.6, -6.15);
+  function updatePiles() {
+    const sh = core.shots();
+    pileB.forEach((m, k) => { m.visible = k < sh.b - (slingB.loaded ? 1 : 0); });
+    pileW.forEach((m, k) => { m.visible = k < sh.w - (slingW.loaded ? 1 : 0); });
   }
 
   // ---------- 猫 ----------
   function makeStripeTexture() {
     const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
+    c.width = c.height = 256;
     const g = c.getContext('2d');
     g.fillStyle = '#d6a46a';
     g.fillRect(0, 0, 256, 256);
-    // 竖向虎斑纹，边缘做毛边
     for (let x = 10; x < 256; x += 34) {
       g.fillStyle = 'rgba(120,74,38,0.85)';
       g.beginPath();
       g.moveTo(x, 0);
-      for (let y = 0; y <= 256; y += 16) {
-        g.lineTo(x + Math.sin(y * 0.12) * 4, y);
-      }
-      for (let y = 256; y >= 0; y -= 16) {
-        g.lineTo(x + 11 + Math.sin(y * 0.1) * 4, y);
-      }
+      for (let y = 0; y <= 256; y += 16) g.lineTo(x + Math.sin(y * 0.12) * 4, y);
+      for (let y = 256; y >= 0; y -= 16) g.lineTo(x + 11 + Math.sin(y * 0.1) * 4, y);
       g.closePath();
       g.fill();
     }
-    // 毛发噪点
     for (let i = 0; i < 4000; i++) {
       g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,235,200' : '90,55,28'},${Math.random() * 0.08})`;
       g.fillRect(Math.random() * 256, Math.random() * 256, 2, 3);
@@ -326,23 +355,16 @@ export function start(L) {
   const catFurSoft = new THREE.MeshStandardMaterial({ map: furTex, roughness: 1, transparent: true, opacity: 0.28, depthWrite: false });
   const catWhite = new THREE.MeshStandardMaterial({ color: 0xfbf6ec, roughness: 0.95 });
 
-  // 红色坐垫
   const cushion = new THREE.Group();
-  cushion.position.set(0, 0, -5.95);
+  cushion.position.set(0, 0, -8.4);
   cushion.scale.setScalar(1.15);
   {
-    const base = new THREE.Mesh(
-      new THREE.BoxGeometry(2.7, 0.26, 2.7),
-      new THREE.MeshStandardMaterial({ color: 0x8a2b28, roughness: 0.9 })
-    );
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.26, 2.7), new THREE.MeshStandardMaterial({ color: 0x8a2b28, roughness: 0.9 }));
     base.position.y = 0.14;
     base.castShadow = true;
     base.receiveShadow = true;
     cushion.add(base);
-    const top = new THREE.Mesh(
-      new THREE.BoxGeometry(2.3, 0.14, 2.3),
-      new THREE.MeshStandardMaterial({ color: 0xa63a33, roughness: 0.85 })
-    );
+    const top = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.14, 2.3), new THREE.MeshStandardMaterial({ color: 0xa63a33, roughness: 0.85 }));
     top.position.y = 0.33;
     top.castShadow = true;
     top.receiveShadow = true;
@@ -351,65 +373,52 @@ export function start(L) {
   scene.add(cushion);
 
   const cat = new THREE.Group();
-  cat.position.set(0, 0.4, -5.85);
+  cat.position.set(0, 0.4, -8.3);
   cat.scale.setScalar(1.15);
+  let pawR = null;
   {
     const body = new THREE.Mesh(new THREE.SphereGeometry(1.0, 28, 20), catFur);
     body.scale.set(1, 1.18, 0.88);
     body.position.y = 1.2;
     body.castShadow = true;
     cat.add(body);
-
     const bodyShell = new THREE.Mesh(new THREE.SphereGeometry(1.06, 22, 16), catFurSoft);
     bodyShell.scale.set(1, 1.18, 0.88);
     bodyShell.position.y = 1.2;
     cat.add(bodyShell);
-
-    // 白色胸毛
     const chest = new THREE.Mesh(new THREE.SphereGeometry(0.58, 18, 14), catWhite);
     chest.scale.set(1, 1.25, 0.55);
     chest.position.set(0, 1.45, 0.64);
     cat.add(chest);
-
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.78, 28, 20), catFur);
     head.position.y = 2.55;
     head.castShadow = true;
     cat.add(head);
-
     const headShell = new THREE.Mesh(new THREE.SphereGeometry(0.83, 22, 16), catFurSoft);
     headShell.position.y = 2.55;
     cat.add(headShell);
-
     for (const sx of [-1, 1]) {
       const ear = new THREE.Mesh(new THREE.ConeGeometry(0.27, 0.52, 5), catFur);
       ear.position.set(sx * 0.46, 3.2, -0.02);
       ear.rotation.set(0.1, Math.PI / 4, sx * 0.12);
       ear.castShadow = true;
       cat.add(ear);
-      const inner = new THREE.Mesh(
-        new THREE.ConeGeometry(0.15, 0.34, 5),
-        new THREE.MeshStandardMaterial({ color: 0xd9908a, roughness: 1 })
-      );
+      const inner = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.34, 5), new THREE.MeshStandardMaterial({ color: 0xd9908a, roughness: 1 }));
       inner.position.set(sx * 0.46, 3.16, 0.06);
       inner.rotation.set(0.1, Math.PI / 4, sx * 0.12);
       cat.add(inner);
-
-      // 大眼睛 + 高光
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), new THREE.MeshBasicMaterial({ color: 0x201d1a }));
       eye.position.set(sx * 0.29, 2.64, 0.7);
       cat.add(eye);
       const glint = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
       glint.position.set(sx * 0.29 + 0.035, 2.68, 0.79);
       cat.add(glint);
-
-      // 白爪
       const paw = new THREE.Mesh(new THREE.SphereGeometry(0.23, 14, 10), catWhite);
       paw.scale.set(1.15, 0.72, 1.4);
       paw.position.set(sx * 0.5, 0.46, 0.82);
       paw.castShadow = true;
       cat.add(paw);
-
-      // 胡须
+      if (sx === 1) pawR = paw;
       const wg = new THREE.BufferGeometry();
       const pts = [];
       for (let k = 0; k < 3; k++) {
@@ -417,11 +426,8 @@ export function start(L) {
         pts.push(sx * 0.18, y, 0.76, sx * 0.85, y + 0.03 - k * 0.02, 0.72);
       }
       wg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3));
-      const whisker = new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 }));
-      cat.add(whisker);
+      cat.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 })));
     }
-
-    // 白脸颊 + 口鼻
     const cheekL = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10), catWhite);
     cheekL.scale.set(1.1, 0.7, 0.5);
     cheekL.position.set(-0.36, 2.36, 0.6);
@@ -429,7 +435,6 @@ export function start(L) {
     const cheekR = cheekL.clone();
     cheekR.position.x = 0.36;
     cat.add(cheekR);
-
     const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), catWhite);
     muzzle.scale.set(1.1, 0.8, 0.7);
     muzzle.position.set(0, 2.38, 0.7);
@@ -438,8 +443,6 @@ export function start(L) {
     nose.scale.set(1.25, 0.8, 0.8);
     nose.position.set(0, 2.42, 0.85);
     cat.add(nose);
-
-    // 卷在身侧的尾巴
     const curve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0.55, 0.5, -0.2),
       new THREE.Vector3(1.12, 0.38, -0.35),
@@ -452,10 +455,88 @@ export function start(L) {
     cat.add(tail);
   }
   scene.add(cat);
-  const catPaw = cat.children.find(o => o.geometry && o.geometry.type === 'SphereGeometry' && o.position.y < 0.6);
-  const catPawBase = catPaw ? catPaw.position.clone() : new THREE.Vector3();
+  const catPawBase = pawR ? pawR.position.clone() : new THREE.Vector3();
+  const catFx = { bounce: 0, shake: 0 };
+
+  // ---------- 粒子（毡尘 / 火花） ----------
+  const FX_N = 240;
+  const fxGeo = new THREE.BufferGeometry();
+  const fxPos = new Float32Array(FX_N * 3), fxCol = new Float32Array(FX_N * 3);
+  for (let i = 0; i < FX_N; i++) fxPos[i * 3 + 1] = -50;
+  fxGeo.setAttribute('position', new THREE.BufferAttribute(fxPos, 3));
+  fxGeo.setAttribute('color', new THREE.BufferAttribute(fxCol, 3));
+  const fxPts = new THREE.Points(fxGeo, new THREE.PointsMaterial({
+    size: 0.09, vertexColors: true, transparent: true, opacity: 0.9,
+    depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  fxPts.frustumCulled = false;
+  scene.add(fxPts);
+  const fx = Array.from({ length: FX_N }, () => ({ life: 0, max: 1, x: 0, y: -50, z: 0, vx: 0, vy: 0, vz: 0, r: 1, g: 1, b: 1, floorY: 0 }));
+  let fxI = 0;
+  const _c = new THREE.Color();
+  function burst(x, y, z, n, sp, col, life = 0.45) {
+    _c.set(col);
+    for (let i = 0; i < n; i++) {
+      const p = fx[fxI = (fxI + 1) % FX_N], a = Math.random() * Math.PI * 2, v = sp * (0.3 + Math.random());
+      p.life = p.max = life * (0.5 + Math.random());
+      p.x = x; p.y = y; p.z = z;
+      p.vx = Math.cos(a) * v; p.vz = Math.sin(a) * v; p.vy = v * (0.4 + Math.random());
+      p.r = _c.r; p.g = _c.g; p.b = _c.b;
+      p.floorY = y - 0.05;
+    }
+  }
+  function stepFx(dt) {
+    let alive = false;
+    for (let i = 0; i < FX_N; i++) {
+      const p = fx[i];
+      if (p.life > 0) {
+        alive = true;
+        p.life -= dt;
+        p.vy -= 30 * dt;
+        const damp = Math.exp(-3 * dt);
+        p.vx *= damp; p.vz *= damp;
+        p.x += p.vx * dt;
+        p.y = Math.max(p.floorY, p.y + p.vy * dt);
+        p.z += p.vz * dt;
+        if (p.life <= 0) p.y = -50;
+      }
+      const k = Math.max(0, p.life / p.max);
+      fxPos[i * 3] = p.x; fxPos[i * 3 + 1] = p.y; fxPos[i * 3 + 2] = p.z;
+      fxCol[i * 3] = p.r * k; fxCol[i * 3 + 1] = p.g * k; fxCol[i * 3 + 2] = p.b * k;
+    }
+    fxGeo.attributes.position.needsUpdate = true;
+    fxGeo.attributes.color.needsUpdate = true;
+    return alive;
+  }
 
   // ---------- 音效 ----------
+  let clickBuf = null;
+  const getClick = ctx => {
+    if (!clickBuf) {
+      clickBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.06), ctx.sampleRate);
+      const d = clickBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.003));
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = clickBuf;
+    return src;
+  };
+  // 短噪声过多个共振带 —— 硬物相击的质感
+  function resonate(ctx, dest, list, k, rate = 1) {
+    const t = ctx.currentTime;
+    const src = getClick(ctx);
+    src.playbackRate.value = rate * (0.92 + Math.random() * 0.16);
+    for (const [f, q, g0] of list) {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = f * (0.95 + Math.random() * 0.1);
+      bp.Q.value = q;
+      const g = ctx.createGain();
+      g.gain.value = g0 * k * 0.35;
+      src.connect(bp).connect(g).connect(dest);
+    }
+    src.start(t);
+  }
   let noiseBuf = null;
   const getNoise = ctx => {
     if (!noiseBuf) {
@@ -469,7 +550,6 @@ export function start(L) {
     src.loop = true;
     return src;
   };
-
   function meow(ctx, dest, up) {
     const t = ctx.currentTime;
     const osc = ctx.createOscillator();
@@ -483,12 +563,10 @@ export function start(L) {
     const lfoG = ctx.createGain();
     lfoG.gain.value = 24;
     lfo.connect(lfoG).connect(osc.frequency);
-
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(0.16, t + 0.08);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
-
     for (const [f, q] of [[900, 7], [1700, 8]]) {
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
@@ -497,79 +575,123 @@ export function start(L) {
       osc.connect(bp).connect(g);
     }
     g.connect(dest);
-    osc.start(t);
-    lfo.start(t);
-    osc.stop(t + 0.62);
-    lfo.stop(t + 0.62);
+    osc.start(t); lfo.start(t);
+    osc.stop(t + 0.62); lfo.stop(t + 0.62);
   }
-
   audio.registerSounds({
-    stretch(ctx, dest, { pitch = 1 } = {}) {
+    creak(ctx, dest, { p = 0 } = {}) {
       const t = ctx.currentTime;
       const osc = ctx.createOscillator();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(420 * pitch, t);
-      osc.frequency.linearRampToValueAtTime(620 * pitch, t + 0.08);
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(70 + p * 70, t);
+      osc.frequency.linearRampToValueAtTime(90 + p * 80, t + 0.06);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 700 + p * 900;
+      bp.Q.value = 5;
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.045, t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
-      osc.connect(g).connect(dest);
+      g.gain.linearRampToValueAtTime(0.1, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+      osc.connect(bp).connect(g).connect(dest);
       osc.start(t);
-      osc.stop(t + 0.11);
+      osc.stop(t + 0.08);
     },
-    shoot(ctx, dest) {
+    shoot(ctx, dest, { p = 0.5 } = {}) {
       const t = ctx.currentTime;
       const src = getNoise(ctx);
       const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = 1200;
+      hp.type = 'bandpass';
+      hp.frequency.value = 1800;
+      hp.Q.value = 1.4;
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.24, t + 0.004);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
-      src.connect(hp).connect(g).connect(dest);
-      src.start(t);
-      src.stop(t + 0.1);
-
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(700, t);
-      osc.frequency.exponentialRampToValueAtTime(240, t + 0.28);
-      const g2 = ctx.createGain();
-      g2.gain.setValueAtTime(0.0001, t);
-      g2.gain.exponentialRampToValueAtTime(0.06, t + 0.02);
-      g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
-      osc.connect(g2).connect(dest);
-      osc.start(t);
-      osc.stop(t + 0.31);
-    },
-    land(ctx, dest) {
-      const t = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(140, t);
-      osc.frequency.exponentialRampToValueAtTime(66, t + 0.16);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.16, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
-      osc.connect(g).connect(dest);
-      osc.start(t);
-      osc.stop(t + 0.21);
-    },
-    flip(ctx, dest) {
-      const t = ctx.currentTime;
-      const src = getNoise(ctx);
-      const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = 2400;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.1, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.2 * (0.4 + p), t + 0.004);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
       src.connect(hp).connect(g).connect(dest);
       src.start(t);
       src.stop(t + 0.06);
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(180, t);
+      osc.frequency.exponentialRampToValueAtTime(55, t + 0.12);
+      const g2 = ctx.createGain();
+      g2.gain.setValueAtTime(0.0001, t);
+      g2.gain.exponentialRampToValueAtTime(0.3 * (0.4 + p), t + 0.01);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+      osc.connect(g2).connect(dest);
+      osc.start(t);
+      osc.stop(t + 0.14);
+      // 石头划风的「嗖——」
+      const w = ctx.createBufferSource();
+      w.buffer = getNoise(ctx).buffer;
+      const bp2 = ctx.createBiquadFilter();
+      bp2.type = 'bandpass';
+      bp2.Q.value = 3;
+      bp2.frequency.setValueAtTime(2400, t + 0.02);
+      bp2.frequency.exponentialRampToValueAtTime(500, t + 0.4);
+      const wg = ctx.createGain();
+      wg.gain.setValueAtTime(0.0001, t);
+      wg.gain.linearRampToValueAtTime(0.14 * (0.3 + p), t + 0.06);
+      wg.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+      w.connect(bp2).connect(wg).connect(dest);
+      w.start(t);
+      w.stop(t + 0.42);
+    },
+    clack(ctx, dest, { k = 1 } = {}) {
+      resonate(ctx, dest, [[3100, 20, 2.2], [4700, 24, 1.3], [1900, 12, 1.0], [7200, 18, 0.5]], k);
+    },
+    knock(ctx, dest, { k = 1 } = {}) {
+      resonate(ctx, dest, [[1200, 7, 2.0], [2500, 10, 1.0], [560, 5, 1.4]], k);
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(240 + Math.random() * 30, t);
+      osc.frequency.exponentialRampToValueAtTime(150, t + 0.12);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.3 * k, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+      osc.connect(g).connect(dest);
+      osc.start(t);
+      osc.stop(t + 0.15);
+    },
+    floor(ctx, dest) {
+      const t = ctx.currentTime;
+      const src = getNoise(ctx);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 600;
+      lp.Q.value = 2;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.45, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+      src.connect(lp).connect(g).connect(dest);
+      src.start(t);
+      src.stop(t + 0.09);
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(130, t);
+      osc.frequency.exponentialRampToValueAtTime(70, t + 0.12);
+      const g2 = ctx.createGain();
+      g2.gain.setValueAtTime(0.25, t);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+      osc.connect(g2).connect(dest);
+      osc.start(t);
+      osc.stop(t + 0.14);
+    },
+    pata(ctx, dest) {
+      resonate(ctx, dest, [[1700, 6, 1.2], [3400, 9, 0.6]], 0.6, 1.2);
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(210, t);
+      osc.frequency.exponentialRampToValueAtTime(130, t + 0.09);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.1, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+      osc.connect(g).connect(dest);
+      osc.start(t);
+      osc.stop(t + 0.12);
     },
     meow(ctx, dest) { meow(ctx, dest, true); },
     aow(ctx, dest) { meow(ctx, dest, false); },
@@ -577,25 +699,19 @@ export function start(L) {
 
   // ---------- 状态 ----------
   let core = createGame();
+  let state = 'ready'; // ready | aim | fly | settle | cat | ending | result
   let turn = 'b';
-  let over = false;
-  let dragging = false;
-  let dragStart = { x: 0, y: 0 };
-  let dragNow = { x: 0, y: 0 };
-  let flight = null; // { stone, mesh, t, isCat, start }
-  let catSwing = 0;
-  let catTimer = null;
-  let catShootTimer = null;
+  let lastShooter = 'b';
+  let plan = null;
+  let flyT = 0, settleT = 0, settleEnd = 0, endT = 0, catT = 0;
   let lastResult = null;
   let dirty = true;
-  let stretchAt = 0;
 
   function updateStatus() {
-    statusEl.textContent = i18n.t(turn === 'b' ? 'yourTurn' : 'catTurn');
+    statusEl.textContent = i18n.t(state === 'result' ? 'result' : turn === 'b' ? 'yourTurn' : 'catTurn');
   }
 
   function applyLang() {
-    lang = i18n.lang;
     document.title = i18n.t('title');
     hintEl.textContent = i18n.t('hint');
     shareBtn.textContent = i18n.t('shareBtn');
@@ -615,152 +731,157 @@ export function start(L) {
     againBtn.textContent = i18n.t('playAgain');
   }
 
-  function clearTimers() {
-    clearTimeout(catTimer);
-    clearTimeout(catShootTimer);
-    catTimer = catShootTimer = null;
+  function beginTurn(who) {
+    const sh = core.shots();
+    if (sh.b <= 0 && sh.w <= 0) { state = 'ending'; endT = 0; return; }
+    if (sh[who] <= 0) { beginTurn(who === 'b' ? 'w' : 'b'); return; }
+    turn = who;
+    if (who === 'b') {
+      state = 'ready';
+      loadSling(slingB, 'b');
+    } else {
+      state = 'cat';
+      catT = 0;
+      plan = core.catMove();
+      // 把猫的瞄准角归一到当前朝向附近（避免弹弓转大圈）
+      while (plan.yaw - slingW.yaw > Math.PI) plan.yaw -= 2 * Math.PI;
+      while (plan.yaw - slingW.yaw < -Math.PI) plan.yaw += 2 * Math.PI;
+      loadSling(slingW, 'w');
+    }
+    updateStatus();
   }
 
-  function reset() {
-    clearTimers();
-    if (flight) { scene.remove(flight.mesh); flight = null; }
-    for (const m of meshOf.values()) scene.remove(m);
-    meshOf.clear();
-    flipAnims.clear();
-    core = createGame();
-    turn = 'b';
-    over = false;
-    lastResult = null;
-    dragging = false;
-    catSwing = 0;
-    hidePrediction();
-    panelEl.classList.remove('on');
-    hintEl.classList.remove('off');
-    updateStatus();
-    syncStones();
+  function fire(who, yaw, power) {
+    const sl = who === 'b' ? slingB : slingW;
+    const s = core.shoot(yaw, power, who);
+    if (!s) { beginTurn(who === 'b' ? 'w' : 'b'); return; }
+    sl.yaw = yaw;
+    sl.holding = false;
+    sl.hold = 0;
+    sl.held.visible = false;
+    sl.loaded = null;
+    audio.play('shoot', { p: power });
+    lastShooter = who;
+    state = 'fly';
+    flyT = 0;
+    dirty = true;
+    updatePiles();
+  }
+
+  function doSettle() {
+    const res = core.settle();
+    if (lastShooter === 'w') {
+      if (res.flips.length >= 3 || res.corner || res.lostB > 0) {
+        catFx.bounce = 0.001;
+        setTimeout(() => audio.play('meow'), 380);
+      }
+    } else {
+      if (res.flips.length >= 3 || res.corner || res.lostW > 0) {
+        catFx.shake = 1;
+        setTimeout(() => audio.play('aow'), 420);
+      }
+    }
+    settleEnd = (res.flips.length ? 0.28 + (res.flips.length - 1) * 0.08 + 0.3 : 0.25) + 0.45;
+    state = 'settle';
+    settleT = 0;
     dirty = true;
   }
 
-  function endGame() {
-    clearTimers();
-    over = true;
+  function showResult() {
+    state = 'result';
     const c = core.count();
     lastResult = { b: c.b, w: c.w };
     renderPanel(lastResult);
     panelEl.classList.add('on');
+    updateStatus();
+    if (c.w > c.b) { catFx.bounce = 0.001; setTimeout(() => audio.play('meow'), 300); }
+    else if (c.b > c.w) { catFx.shake = 1; setTimeout(() => audio.play('aow'), 300); }
     dirty = true;
   }
 
-  function nextTurn() {
-    if (over) return;
-    const c = core.count();
-    if (c.over) { endGame(); return; }
-    if (turn === 'b') {
-      if (c.bShots === 0) { turn = 'w'; nextTurn(); return; }
-      updateStatus();
-    } else {
-      if (c.wShots === 0) { turn = 'b'; nextTurn(); return; }
-      updateStatus();
-      clearTimeout(catTimer);
-      catTimer = setTimeout(catPlay, 1100);
+  function reset() {
+    for (const m of meshPool) m.visible = false;
+    meshMap.clear();
+    core = createGame();
+    lastResult = null;
+    panelEl.classList.remove('on');
+    hintEl.classList.remove('off');
+    for (const sl of [slingB, slingW]) {
+      sl.yaw = sl.who === 1 ? 0 : Math.PI;
+      sl.pull = sl.pv = sl.hold = 0;
+      sl.holding = false;
+      sl.held.visible = false;
+      sl.loaded = null;
     }
-  }
-
-  function catPlay() {
-    if (over || turn !== 'w' || flight) return;
-    const mv = core.catMove();
-    catSwing = 1;
-    audio.play('stretch', { pitch: 0.85 });
-    catShootTimer = setTimeout(() => {
-      if (over || turn !== 'w' || flight) return;
-      const s = core.shoot(mv.aim, mv.power, 'w');
-      if (!s) { turn = 'b'; nextTurn(); return; }
-      audio.play('shoot');
-      startFlight(s, true, landingFor(mv.aim, mv.power));
-    }, 320);
-  }
-
-  // ---------- 飞行与结算 ----------
-  function startFlight(stone, isCat, target) {
-    const mesh = new THREE.Mesh(stoneGeo, stone.color === 'b' ? blackMat : whiteMat);
-    const start = isCat ? new THREE.Vector3(0, 1.3, -4.8) : new THREE.Vector3(0, 2.5, 6.6);
-    mesh.position.copy(start);
-    scene.add(mesh);
-    flight = {
-      stone, mesh, t: 0, isCat, start,
-      target: target ? new THREE.Vector3(target.x, BOARD_TOP, target.z) : null,
-    };
-    syncStones();
+    catFx.bounce = 0;
+    catFx.shake = 0;
+    beginTurn('b');
     dirty = true;
   }
 
-  function finalizeFlight() {
-    const { stone, mesh, isCat } = flight;
-    scene.remove(mesh);
-    flight = null;
-    if (stone.on) {
-      audio.play('land');
-      const flips = core.resolve(stone);
-      if (flips.length) {
-        audio.play('flip');
-        for (const f of flips) flipAnims.set(f, 0.001);
-        if (isCat) audio.play('meow');
-      } else if (isCat) {
-        audio.play('aow');
-      }
-    }
-    syncStones();
-    turn = isCat ? 'b' : 'w';
-    nextTurn();
-    dirty = true;
+  // ---------- 输入（拖拽 = 拉皮兜） ----------
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const pullPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -LAUNCH_Y);
+  const _hit = new THREE.Vector3();
+  function toPlane(e) {
+    const r = canvas.getBoundingClientRect();
+    ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    return ray.ray.intersectPlane(pullPlane, _hit) ? _hit.clone() : null;
   }
+  let dragId = null, drag0 = null;
+  let dragPx = { x: 0, y: 0 };
+  const aim = { yaw: 0, power: 0 };
+  const minDim = () => Math.min(window.innerWidth, window.innerHeight);
 
-  // ---------- 输入 ----------
   canvas.addEventListener('pointerdown', e => {
-    if (turn !== 'b' || over || flight) return;
     e.preventDefault();
     audio.ensure();
-    dragging = true;
-    dragStart = { x: e.clientX, y: e.clientY };
-    dragNow = { ...dragStart };
+    if (dragId !== null || state !== 'ready') return;
+    const p = toPlane(e);
+    if (!p) return;
+    dragId = e.pointerId;
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* 老浏览器 */ }
+    drag0 = p;
+    dragPx = { x: e.clientX, y: e.clientY };
+    state = 'aim';
+    aim.yaw = slingB.yaw;
+    aim.power = 0;
+    slingB.holding = true;
+    slingB.hold = 0;
+    slingB.lastCreak = 0;
     hintEl.classList.add('off');
-    if (heldStone) heldStone.visible = true;
     dirty = true;
   }, { passive: false });
 
   canvas.addEventListener('pointermove', e => {
-    if (!dragging) return;
-    dragNow = { x: e.clientX, y: e.clientY };
-    const dx = dragNow.x - dragStart.x;
-    const dy = dragNow.y - dragStart.y;
-    const pull = Math.hypot(dx, dy);
-    const now = performance.now();
-    if (pull > 20 && now - stretchAt > 130) {
-      stretchAt = now;
-      audio.play('stretch', { pitch: clamp(0.8 + pull / 500, 0.8, 1.5) });
+    if (e.pointerId !== dragId || state !== 'aim') return;
+    const p = toPlane(e);
+    const px = Math.hypot(e.clientX - dragPx.x, e.clientY - dragPx.y);
+    if (p) {
+      const dx = drag0.x - p.x, dz = drag0.z - p.z;
+      if (px > 6 && dz < -1e-4) aim.yaw = clamp(rel(Math.atan2(-dx, -dz)), -0.75, 0.75);
     }
-    updateSling(dx, dy);
+    aim.power = clamp(px / (0.45 * minDim()), 0, 1);
+    slingB.yaw = aim.yaw;
+    slingB.hold = aim.power;
+    if (Math.abs(aim.power - slingB.lastCreak) > 0.1) {
+      slingB.lastCreak = aim.power;
+      audio.play('creak', { p: aim.power });
+    }
     dirty = true;
   });
 
-  const releaseDrag = () => {
-    if (!dragging) return;
-    dragging = false;
-    updateSling(0, 0);
-    if (heldStone) heldStone.visible = false;
-    const dx = dragNow.x - dragStart.x;
-    const dy = dragNow.y - dragStart.y;
-    const pull = Math.hypot(dx, dy);
-    if (pull < 20 || turn !== 'b' || over || flight) { dirty = true; return; }
-    const aim = Math.atan2(-dx, dy);
-    const power = clamp(pull / MAX_PULL_PX, 0, 1);
-    const s = core.shoot(aim, power, 'b');
-    if (!s) { nextTurn(); return; }
-    audio.play('shoot');
-    startFlight(s, false);
+  const endDrag = e => {
+    if (e.pointerId !== dragId) return;
+    dragId = null;
+    if (state !== 'aim') return;
+    if (aim.power > 0.05) fire('b', aim.yaw, aim.power);
+    else { state = 'ready'; slingB.holding = false; dirty = true; }
   };
-  window.addEventListener('pointerup', releaseDrag);
-  window.addEventListener('pointercancel', releaseDrag);
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
 
   shareBtn.addEventListener('click', () => {
     if (!lastResult) return;
@@ -779,71 +900,122 @@ export function start(L) {
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     dirty = true;
   });
-
   document.addEventListener('langchange', applyLang);
+
+  // ---------- 事件 → 声音与粒子 ----------
+  function drainEvents() {
+    for (const ev of core.drain()) {
+      if (ev.type === 'knock') {
+        audio.play('knock', { k: Math.min(1, 0.25 + ev.vy / 30) });
+        burst(ev.x, BOARD_TOP + 0.03, ev.z, Math.min(16, 3 + ev.vy * 0.4), 0.25 + ev.vy * 0.05, '#bfe6c0');
+      } else if (ev.type === 'clack') {
+        audio.play('clack', { k: Math.min(1, 0.2 + ev.vr / 25) });
+        if (ev.vr > 3) burst(ev.x, ev.y + 0.03, ev.z, Math.min(12, 2 + ev.vr * 0.25), 0.35, '#fff6d0', 0.3);
+      } else if (ev.type === 'floor') {
+        audio.play('floor');
+        burst(ev.x, FLOOR_Y + 0.03, ev.z, 8, 0.35, '#e9dca2');
+      } else if (ev.type === 'pata') {
+        audio.play('pata');
+        burst(ev.x, BOARD_TOP + 0.12, ev.z, 4, 0.25, ev.color === 'b' ? '#8a8a8a' : '#ffffff', 0.35);
+      }
+    }
+  }
 
   // ---------- 主循环 ----------
   const clock = new THREE.Clock();
+  const _pouch = new THREE.Vector3();
+  let acc = 0;
 
   function loop() {
     requestAnimationFrame(loop);
     const dt = Math.min(clock.getDelta(), 0.05);
-    let animating = false;
 
-    if (flight) {
-      core.step(dt);
-      flight.t += dt;
-      const s = flight.stone;
-      const arc = Math.sin(Math.min(flight.t / 0.9, 1) * Math.PI) * 1.15;
-      if (flight.isCat && flight.target) {
-        const k = clamp(flight.t / 0.75, 0, 1);
-        const e = 1 - Math.pow(1 - k, 2);
-        flight.mesh.position.set(
-          flight.start.x + (flight.target.x - flight.start.x) * e,
-          BOARD_TOP + 0.1 + Math.sin(k * Math.PI) * 1.25,
-          flight.start.z + (flight.target.z - flight.start.z) * e
-        );
+    // 固定步长推物理（棋子飞行 / 弹跳 / 滑动 / 翻面 / 出盘淡出）
+    acc += dt;
+    while (acc >= STEP) {
+      core.step(STEP);
+      drainEvents();
+      acc -= STEP;
+    }
+    const alpha = clamp(acc / STEP, 0, 1);
+
+    // 皮兜弹簧：拉着时跟手，松手后弹回（带过冲）
+    for (const sl of [slingB, slingW]) {
+      if (sl.holding) {
+        sl.pull += (sl.hold - sl.pull) * (1 - Math.exp(-30 * dt));
+        sl.pv = 0;
       } else {
-        flight.mesh.position.set(s.x, BOARD_TOP + 0.1 + arc, s.z);
+        sl.pv += (-900 * sl.pull - 14 * sl.pv) * dt;
+        sl.pull += sl.pv * dt;
       }
-      flight.mesh.rotation.x += dt * 22;
-      if (!s.flying) finalizeFlight();
-      animating = true;
+      if (sl.pull < -0.2) { sl.pull = -0.2; sl.pv = 0; }
+      poseSling(sl);
     }
 
-    if (flipAnims.size) {
-      for (const [s, t] of flipAnims) {
-        const nt = t + dt;
-        if (nt >= 0.4) flipAnims.delete(s);
-        else flipAnims.set(s, nt);
+    // 回合状态机
+    if (state === 'fly') {
+      flyT += dt;
+      if ((flyT > 0.3 && !core.moving()) || flyT > 8) doSettle();
+    } else if (state === 'settle') {
+      settleT += dt;
+      if (settleT > settleEnd) beginTurn(lastShooter === 'b' ? 'w' : 'b');
+    } else if (state === 'cat') {
+      catT += dt;
+      slingW.yaw += (plan.yaw - slingW.yaw) * (1 - Math.exp(-6 * dt));
+      const k = clamp((catT - 0.45) / 0.7, 0, 1);
+      slingW.holding = catT > 0.45;
+      slingW.hold = plan.power * k;
+      if (slingW.holding && slingW.hold - slingW.lastCreak > 0.12) {
+        slingW.lastCreak = slingW.hold;
+        audio.play('creak', { p: slingW.hold });
       }
-      animating = true;
+      if (catT > 1.35) {
+        slingW.lastCreak = 0;
+        slingW.yaw = plan.yaw;
+        fire('w', plan.yaw, plan.power);
+      }
+    } else if (state === 'ending') {
+      endT += dt;
+      if (endT > 0.7) showResult();
     }
 
-    if (catSwing > 0) {
-      catSwing = Math.max(0, catSwing - dt * 3);
-      if (catPaw) {
-        catPaw.position.set(
-          catPawBase.x,
-          catPawBase.y + Math.sin(catSwing * Math.PI) * 0.25,
-          catPawBase.z + Math.sin(catSwing * Math.PI) * 0.2
-        );
+    // 猫的情绪：得意时蹦一下，吃瘪时甩头
+    if (catFx.bounce > 0) { catFx.bounce += dt / 0.35; if (catFx.bounce >= 1) catFx.bounce = 0; }
+    catFx.shake = Math.max(0, catFx.shake - dt * 1.4);
+    cat.position.y = 0.4 + Math.sin(catFx.bounce * Math.PI) * 0.18;
+    cat.rotation.z = Math.sin(performance.now() * 0.03) * catFx.shake * 0.08;
+
+    // 猫爪：猫的回合伸出去按住皮兜，平时收在身前
+    if (pawR) {
+      let target = catPawBase;
+      if (state === 'cat' || (state === 'fly' && lastShooter === 'w' && flyT < 0.5)) {
+        slingW.pouch.getWorldPosition(_pouch);
+        _pouch.y += 0.09;
+        target = _pouch;
       }
-      animating = true;
+      pawR.position.lerp(target, 1 - Math.exp(-8 * dt));
     }
 
-    if (dragging) animating = true;
+    const fxAlive = stepFx(dt);
+
+    const animating =
+      state === 'aim' || state === 'fly' || state === 'settle' || state === 'cat' || state === 'ending'
+      || fxAlive || catFx.bounce > 0 || catFx.shake > 0
+      || Math.abs(slingB.pull) > 0.002 || Math.abs(slingW.pull) > 0.002
+      || Math.abs(slingB.pv) > 0.02 || Math.abs(slingW.pv) > 0.02
+      || (pawR && pawR.position.distanceTo(catPawBase) > 0.005);
 
     if (animating || dirty) {
-      syncStones();
+      syncStones(alpha);
       renderer.render(scene, camera);
       dirty = false;
     }
   }
 
-  syncStones();
-  updateStatus();
   applyLang();
+  beginTurn('b');
+  updatePiles();
+  syncStones(0);
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
