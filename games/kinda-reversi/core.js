@@ -171,7 +171,7 @@ export function createGame(opts = {}) {
         }
       }
 
-      if (hyp(s.x, s.z) > BOARD_HALF) {
+      if (Math.abs(s.x) > BOARD_HALF || Math.abs(s.z) > BOARD_HALF) {
         s.on = false;
         s.flying = false;
         s.vx = 0;
@@ -194,23 +194,22 @@ export function createGame(opts = {}) {
     return flips;
   }
 
-  // 预测合法落点（不考虑飞行碰撞，供 AI 与瞄准虚线使用）
+  // 预测合法落点（不考虑飞行碰撞，供猫 AI 使用；玩家不再显示落点辅助线）
   function legalOutcomes() {
     const outs = [];
     for (const aim of SHOTS.aims) {
       for (const power of SHOTS.powers) {
         const p = landingFor(aim, power);
-        if (Math.hypot(p.x, p.z) > BOARD_HALF) continue;
+        if (Math.abs(p.x) > BOARD_HALF || Math.abs(p.z) > BOARD_HALF) continue;
         const virt = { x: p.x, z: p.z, color: catColor, on: true };
         const flips = capture(virt, stones).length;
-        // 圆盘没有直角，用四个对角边缘点作为"角"
-        const c = BOARD_HALF * 0.7071;
+        // 方格棋盘的四个角
         const corner = Math.min(
-          Math.hypot(p.x - c, p.z - c),
-          Math.hypot(p.x + c, p.z - c),
-          Math.hypot(p.x - c, p.z + c),
-          Math.hypot(p.x + c, p.z + c)
-        ) < 1.1;
+          Math.hypot(p.x - BOARD_HALF, p.z - BOARD_HALF),
+          Math.hypot(p.x + BOARD_HALF, p.z - BOARD_HALF),
+          Math.hypot(p.x - BOARD_HALF, p.z + BOARD_HALF),
+          Math.hypot(p.x + BOARD_HALF, p.z + BOARD_HALF)
+        ) < 1.3;
         outs.push({ aim, power, x: p.x, z: p.z, flips, corner });
       }
     }

@@ -1,6 +1,7 @@
 // games/kinda-reversi/main.js — 榻榻米房间、弹弓、猫对手
 // 规则与飞行结算全部在 core.js；这里只做场景、演出与回合驱动。
 import * as THREE from '../../vendor/three/build/three.module.js';
+import { RoomEnvironment } from '../../vendor/three/addons/environments/RoomEnvironment.js';
 import { initI18n, renderHeader, makeAudio, preventLongPressDefaults } from '../../common.js';
 import { createGame, landingFor, BOARD_HALF, STONE_RADIUS } from './core.js';
 
@@ -33,20 +34,37 @@ export function start(L) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xe8d9bd);
+  scene.background = new THREE.Color(0xdfcfae);
+  // 室内环境反射：让棋子、木台和猫的材质更有质感
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
 
-  const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 120);
-  camera.position.set(0, 10.5, 13.5);
-  camera.lookAt(0, 0.8, 0.4);
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 120);
+  camera.position.set(0, 14.5, 11.5);
+  camera.lookAt(0, 0.7, -0.2);
 
-  scene.add(new THREE.HemisphereLight(0xfff6e4, 0x8f7a52, 1.1));
-  const key = new THREE.DirectionalLight(0xfff0d6, 1.5);
-  key.position.set(5, 12, 7);
+  scene.add(new THREE.HemisphereLight(0xfff7e8, 0x9b8458, 0.55));
+  const key = new THREE.DirectionalLight(0xfff2dc, 1.7);
+  key.position.set(6, 15, 9);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.camera.left = -10;
+  key.shadow.camera.right = 10;
+  key.shadow.camera.top = 12;
+  key.shadow.camera.bottom = -12;
+  key.shadow.camera.near = 1;
+  key.shadow.camera.far = 40;
+  key.shadow.bias = -0.0006;
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xdfeaff, 0.4);
-  fill.position.set(-6, 8, -6);
+  const fill = new THREE.DirectionalLight(0xdfeaff, 0.35);
+  fill.position.set(-7, 9, -6);
   scene.add(fill);
 
   // ---------- 榻榻米 ----------
@@ -54,118 +72,117 @@ export function start(L) {
     const c = document.createElement('canvas');
     c.width = c.height = 512;
     const g = c.getContext('2d');
-    g.fillStyle = '#d8c795';
+    g.fillStyle = '#d9c88f';
     g.fillRect(0, 0, 512, 512);
-    // 草席编织
-    for (let y = 0; y < 512; y += 8) {
-      g.strokeStyle = `rgba(150,130,75,${0.12 + (y % 16 === 0 ? 0.1 : 0.04)})`;
+    // 草席细编织：细密横向纹理 + 深浅交替
+    for (let y = 0; y < 512; y += 4) {
+      const a = 0.05 + (y % 8 === 0 ? 0.09 : 0.03);
+      g.strokeStyle = `rgba(120,104,58,${a})`;
       g.lineWidth = 2;
       g.beginPath();
       g.moveTo(0, y);
       g.lineTo(512, y);
       g.stroke();
-    }
-    for (let x = 0; x < 512; x += 24) {
-      g.strokeStyle = 'rgba(110,95,55,0.14)';
-      g.lineWidth = 2;
+      g.strokeStyle = `rgba(255,246,214,${a * 0.8})`;
       g.beginPath();
-      g.moveTo(x, 0);
-      g.lineTo(x, 512);
+      g.moveTo(0, y + 2);
+      g.lineTo(512, y + 2);
       g.stroke();
     }
-    // 席边黑条
-    g.fillStyle = '#3c3428';
-    g.fillRect(0, 0, 512, 10);
-    g.fillRect(0, 502, 512, 10);
-    g.fillRect(0, 0, 10, 512);
-    g.fillRect(502, 0, 10, 512);
+    // 竖直草纤维
+    for (let x = 0; x < 512; x += 7) {
+      g.strokeStyle = `rgba(130,112,66,${0.025 + Math.random() * 0.04})`;
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(x + Math.random() * 2, 0);
+      g.lineTo(x + Math.random() * 2, 512);
+      g.stroke();
+    }
+    // 编织接缝（横向长条）
+    for (let y = 0; y < 512; y += 128) {
+      g.strokeStyle = 'rgba(110,94,52,0.18)';
+      g.lineWidth = 3;
+      g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke();
+    }
+    // 席边黑边条（右、下两条，重复后形成榻榻米分格）
+    g.fillStyle = '#3b3327';
+    g.fillRect(498, 0, 14, 512);
+    g.fillRect(0, 498, 512, 14);
+    g.fillStyle = 'rgba(255,255,255,0.06)';
+    g.fillRect(492, 0, 6, 512);
+    g.fillRect(0, 492, 512, 6);
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(4, 4);
+    tex.repeat.set(4, 8);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
     return tex;
   }
   const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(40, 40),
-    new THREE.MeshStandardMaterial({ map: makeTatamiTexture(), roughness: 0.95 })
+    new THREE.PlaneGeometry(80, 80),
+    new THREE.MeshStandardMaterial({ map: makeTatamiTexture(), roughness: 0.97 })
   );
   floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
   scene.add(floor);
 
-  // ---------- 障子 ----------
-  function makeShojiTexture() {
-    const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 256;
-    const g = c.getContext('2d');
-    g.fillStyle = '#f6f0e2';
-    g.fillRect(0, 0, 512, 256);
-    g.strokeStyle = '#8a6a44';
-    g.lineWidth = 10;
-    for (let x = 0; x <= 512; x += 128) {
-      g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 256); g.stroke();
-    }
-    for (let y = 0; y <= 256; y += 64) {
-      g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke();
-    }
-    g.lineWidth = 18;
-    g.strokeRect(0, 0, 512, 256);
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-  const shoji = new THREE.Mesh(
-    new THREE.PlaneGeometry(24, 8),
-    new THREE.MeshStandardMaterial({ map: makeShojiTexture(), roughness: 0.9, emissive: 0x2a2418, emissiveIntensity: 0.15 })
+  // ---------- 方形绿毡棋盘（木台 + 毡面 + 网格） ----------
+  const boardSize = BOARD_HALF * 2; // 9
+  const woodMatBoard = new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.75 });
+  const boardBase = new THREE.Mesh(
+    new THREE.BoxGeometry(boardSize + 0.8, 0.86, boardSize + 0.8),
+    woodMatBoard
   );
-  shoji.position.set(0, 4, -9);
-  scene.add(shoji);
+  boardBase.position.y = 0.45;
+  boardBase.castShadow = true;
+  boardBase.receiveShadow = true;
+  scene.add(boardBase);
 
-  // ---------- 棋盘 ----------
-  const pedestal = new THREE.Mesh(
-    new THREE.CylinderGeometry(BOARD_HALF + 0.35, BOARD_HALF + 0.55, 0.85, 48),
-    new THREE.MeshStandardMaterial({ color: 0x6d4a2c, roughness: 0.8 })
+  const boardSlab = new THREE.Mesh(
+    new THREE.BoxGeometry(boardSize + 0.35, 0.12, boardSize + 0.35),
+    new THREE.MeshStandardMaterial({ color: 0x2b6f47, roughness: 0.95 })
   );
-  pedestal.position.y = 0.45;
-  scene.add(pedestal);
+  boardSlab.position.y = 0.94;
+  boardSlab.castShadow = true;
+  boardSlab.receiveShadow = true;
+  scene.add(boardSlab);
 
   function makeFeltTexture() {
     const c = document.createElement('canvas');
-    c.width = c.height = 512;
+    c.width = c.height = 1024;
     const g = c.getContext('2d');
     g.fillStyle = '#2f7d4f';
-    g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 5000; i++) {
-      g.fillStyle = `rgba(255,255,255,${Math.random() * 0.025})`;
-      g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+    g.fillRect(0, 0, 1024, 1024);
+    // 毡面噪点
+    for (let i = 0; i < 14000; i++) {
+      g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},${Math.random() * 0.03})`;
+      g.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2);
     }
-    g.strokeStyle = '#1f4b33';
+    // 18×18 棋盘线
+    const n = 18;
+    const step = 1024 / n;
+    g.strokeStyle = '#1d4a32';
+    g.lineWidth = 4;
+    for (let i = 1; i < n; i++) {
+      g.beginPath(); g.moveTo(i * step, 0); g.lineTo(i * step, 1024); g.stroke();
+      g.beginPath(); g.moveTo(0, i * step); g.lineTo(1024, i * step); g.stroke();
+    }
+    // 外框
     g.lineWidth = 14;
-    g.beginPath(); g.arc(256, 256, 238, 0, Math.PI * 2); g.stroke();
-    // 四星点
-    g.fillStyle = '#1f4b33';
-    for (const [x, y] of [[176, 176], [336, 176], [176, 336], [336, 336]]) {
-      g.beginPath(); g.arc(x, y, 11, 0, Math.PI * 2); g.fill();
-    }
+    g.strokeRect(7, 7, 1010, 1010);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
     return tex;
   }
   const felt = new THREE.Mesh(
-    new THREE.CircleGeometry(BOARD_HALF, 64),
-    new THREE.MeshStandardMaterial({ map: makeFeltTexture(), roughness: 0.92 })
+    new THREE.PlaneGeometry(boardSize, boardSize),
+    new THREE.MeshStandardMaterial({ map: makeFeltTexture(), roughness: 0.94 })
   );
   felt.rotation.x = -Math.PI / 2;
-  felt.position.y = BOARD_TOP + 0.002;
+  felt.position.y = BOARD_TOP + 0.001;
+  felt.receiveShadow = true;
   scene.add(felt);
-
-  const rim = new THREE.Mesh(
-    new THREE.TorusGeometry(BOARD_HALF, 0.08, 8, 64),
-    new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.7 })
-  );
-  rim.rotation.x = -Math.PI / 2;
-  rim.position.y = BOARD_TOP;
-  scene.add(rim);
 
   // ---------- 棋子 ----------
   const stoneGeo = new THREE.CylinderGeometry(STONE_RADIUS * 0.96, STONE_RADIUS * 0.96, 0.11, 28);
@@ -187,6 +204,7 @@ export function start(L) {
       const fa = flipAnims.get(s);
       m.material = s.color === 'b' ? blackMat : whiteMat;
       m.visible = s.on && !s.flying;
+      m.castShadow = true;
       m.position.set(s.x, STONE_Y + (fa ? Math.sin((fa / 0.4) * Math.PI) * 0.45 : 0), s.z);
       m.rotation.x = fa ? (fa / 0.4) * Math.PI : 0;
     }
@@ -223,6 +241,7 @@ export function start(L) {
   sling.add(bandL, bandR);
 
   const pouchTarget = new THREE.Vector3(0, 0.12, 0);
+  let heldStone = null;
   function updateSling(pullX = 0, pullY = 0) {
     pouchTarget.set(
       clamp(pullX * 0.004, -0.55, 0.55),
@@ -230,6 +249,7 @@ export function start(L) {
       clamp(Math.hypot(pullX, pullY) * 0.0035, 0, 0.95)
     );
     pouch.position.copy(pouchTarget);
+    if (heldStone) heldStone.position.copy(pouchTarget);
     const l = bandGeoL.attributes.position;
     l.setXYZ(0, tipL.x, tipL.y, tipL.z);
     l.setXYZ(1, pouchTarget.x, pouchTarget.y, pouchTarget.z);
@@ -241,93 +261,198 @@ export function start(L) {
   }
   updateSling(0, 0);
 
-  // ---------- 落点预测 ----------
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.26, 0.42, 30),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
-  );
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = BOARD_TOP + 0.015;
-  ring.visible = false;
-  scene.add(ring);
+  // 弹弓上待发的黑子（按下才出现）
+  heldStone = new THREE.Mesh(stoneGeo, blackMat);
+  heldStone.scale.setScalar(0.92);
+  heldStone.position.copy(pouchTarget);
+  heldStone.visible = false;
+  sling.add(heldStone);
 
-  const dashGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
-  const dashMat = new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.28, gapSize: 0.18, transparent: true, opacity: 0.7 });
-  const dashLine = new THREE.Line(dashGeo, dashMat);
-  dashLine.visible = false;
-  scene.add(dashLine);
-
-  function updatePrediction(aim, power) {
-    const p = landingFor(aim, power);
-    const inside = Math.abs(p.x) <= BOARD_HALF && Math.abs(p.z) <= BOARD_HALF;
-    ring.visible = inside;
-    dashLine.visible = inside;
-    if (!inside) return;
-    ring.position.set(p.x, BOARD_TOP + 0.015, p.z);
-    const arr = dashGeo.attributes.position;
-    arr.setXYZ(0, 0, 1.35, 6.6);
-    arr.setXYZ(1, p.x, BOARD_TOP + 0.05, p.z);
-    arr.needsUpdate = true;
-    dashLine.computeLineDistances();
+  // 画面近处的棋子堆（纯装饰，不参与对局）
+  function makeStoneStack(color, x, z, n) {
+    const mat = color === 'b' ? blackMat : whiteMat;
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(stoneGeo, mat);
+      m.position.set(x + (Math.random() - 0.5) * 0.05, 0.06 + i * 0.113, z + (Math.random() - 0.5) * 0.05);
+      m.rotation.y = Math.random() * Math.PI;
+      m.castShadow = true;
+      scene.add(m);
+    }
   }
-  function hidePrediction() {
-    ring.visible = false;
-    dashLine.visible = false;
+  makeStoneStack('w', -2.75, 6.15, 7);
+  makeStoneStack('b', 2.75, 6.15, 7);
+  {
+    const stray = new THREE.Mesh(stoneGeo, whiteMat);
+    stray.position.set(-3.7, 0.06, 5.35);
+    stray.rotation.y = 0.7;
+    stray.castShadow = true;
+    scene.add(stray);
   }
 
   // ---------- 猫 ----------
   function makeStripeTexture() {
     const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 128;
+    c.width = 256;
+    c.height = 256;
     const g = c.getContext('2d');
-    g.fillStyle = '#d8a86a';
-    g.fillRect(0, 0, 128, 128);
-    g.fillStyle = '#8a5a30';
-    for (let i = 0; i < 6; i++) g.fillRect(0, i * 22 + 5, 128, 8);
+    g.fillStyle = '#d6a46a';
+    g.fillRect(0, 0, 256, 256);
+    // 竖向虎斑纹，边缘做毛边
+    for (let x = 10; x < 256; x += 34) {
+      g.fillStyle = 'rgba(120,74,38,0.85)';
+      g.beginPath();
+      g.moveTo(x, 0);
+      for (let y = 0; y <= 256; y += 16) {
+        g.lineTo(x + Math.sin(y * 0.12) * 4, y);
+      }
+      for (let y = 256; y >= 0; y -= 16) {
+        g.lineTo(x + 11 + Math.sin(y * 0.1) * 4, y);
+      }
+      g.closePath();
+      g.fill();
+    }
+    // 毛发噪点
+    for (let i = 0; i < 4000; i++) {
+      g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,235,200' : '90,55,28'},${Math.random() * 0.08})`;
+      g.fillRect(Math.random() * 256, Math.random() * 256, 2, 3);
+    }
     const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }
-  const catFur = new THREE.MeshStandardMaterial({ map: makeStripeTexture(), roughness: 0.95 });
-  const catWhite = new THREE.MeshStandardMaterial({ color: 0xfaf5ea, roughness: 0.95 });
-  const cat = new THREE.Group();
-  cat.position.set(0, 0, -5.9);
+  const furTex = makeStripeTexture();
+  const catFur = new THREE.MeshStandardMaterial({ map: furTex, roughness: 0.95 });
+  const catFurSoft = new THREE.MeshStandardMaterial({ map: furTex, roughness: 1, transparent: true, opacity: 0.28, depthWrite: false });
+  const catWhite = new THREE.MeshStandardMaterial({ color: 0xfbf6ec, roughness: 0.95 });
+
+  // 红色坐垫
+  const cushion = new THREE.Group();
+  cushion.position.set(0, 0, -5.95);
+  cushion.scale.setScalar(1.15);
   {
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.95, 20, 16), catFur);
-    body.scale.set(1, 1.15, 0.85);
-    body.position.y = 1.05;
+    const base = new THREE.Mesh(
+      new THREE.BoxGeometry(2.7, 0.26, 2.7),
+      new THREE.MeshStandardMaterial({ color: 0x8a2b28, roughness: 0.9 })
+    );
+    base.position.y = 0.14;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    cushion.add(base);
+    const top = new THREE.Mesh(
+      new THREE.BoxGeometry(2.3, 0.14, 2.3),
+      new THREE.MeshStandardMaterial({ color: 0xa63a33, roughness: 0.85 })
+    );
+    top.position.y = 0.33;
+    top.castShadow = true;
+    top.receiveShadow = true;
+    cushion.add(top);
+  }
+  scene.add(cushion);
+
+  const cat = new THREE.Group();
+  cat.position.set(0, 0.4, -5.85);
+  cat.scale.setScalar(1.15);
+  {
+    const body = new THREE.Mesh(new THREE.SphereGeometry(1.0, 28, 20), catFur);
+    body.scale.set(1, 1.18, 0.88);
+    body.position.y = 1.2;
+    body.castShadow = true;
     cat.add(body);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 16), catFur);
-    head.position.y = 2.15;
+
+    const bodyShell = new THREE.Mesh(new THREE.SphereGeometry(1.06, 22, 16), catFurSoft);
+    bodyShell.scale.set(1, 1.18, 0.88);
+    bodyShell.position.y = 1.2;
+    cat.add(bodyShell);
+
+    // 白色胸毛
+    const chest = new THREE.Mesh(new THREE.SphereGeometry(0.58, 18, 14), catWhite);
+    chest.scale.set(1, 1.25, 0.55);
+    chest.position.set(0, 1.45, 0.64);
+    cat.add(chest);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.78, 28, 20), catFur);
+    head.position.y = 2.55;
+    head.castShadow = true;
     cat.add(head);
+
+    const headShell = new THREE.Mesh(new THREE.SphereGeometry(0.83, 22, 16), catFurSoft);
+    headShell.position.y = 2.55;
+    cat.add(headShell);
+
     for (const sx of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.36, 4), catFur);
-      ear.position.set(sx * 0.36, 2.98, 0);
-      ear.rotation.y = Math.PI / 4;
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.27, 0.52, 5), catFur);
+      ear.position.set(sx * 0.46, 3.2, -0.02);
+      ear.rotation.set(0.1, Math.PI / 4, sx * 0.12);
+      ear.castShadow = true;
       cat.add(ear);
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshBasicMaterial({ color: 0x1d1d22 }));
-      eye.position.set(sx * 0.2, 2.22, 0.56);
+      const inner = new THREE.Mesh(
+        new THREE.ConeGeometry(0.15, 0.34, 5),
+        new THREE.MeshStandardMaterial({ color: 0xd9908a, roughness: 1 })
+      );
+      inner.position.set(sx * 0.46, 3.16, 0.06);
+      inner.rotation.set(0.1, Math.PI / 4, sx * 0.12);
+      cat.add(inner);
+
+      // 大眼睛 + 高光
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), new THREE.MeshBasicMaterial({ color: 0x201d1a }));
+      eye.position.set(sx * 0.29, 2.64, 0.7);
       cat.add(eye);
-      const paw = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), catWhite);
-      paw.scale.set(1.15, 0.7, 1.35);
-      paw.position.set(sx * 0.48, 0.36, 0.65);
+      const glint = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      glint.position.set(sx * 0.29 + 0.035, 2.68, 0.79);
+      cat.add(glint);
+
+      // 白爪
+      const paw = new THREE.Mesh(new THREE.SphereGeometry(0.23, 14, 10), catWhite);
+      paw.scale.set(1.15, 0.72, 1.4);
+      paw.position.set(sx * 0.5, 0.46, 0.82);
+      paw.castShadow = true;
       cat.add(paw);
+
+      // 胡须
+      const wg = new THREE.BufferGeometry();
+      const pts = [];
+      for (let k = 0; k < 3; k++) {
+        const y = 2.5 - k * 0.09;
+        pts.push(sx * 0.18, y, 0.76, sx * 0.85, y + 0.03 - k * 0.02, 0.72);
+      }
+      wg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3));
+      const whisker = new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 }));
+      cat.add(whisker);
     }
-    const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), catWhite);
+
+    // 白脸颊 + 口鼻
+    const cheekL = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10), catWhite);
+    cheekL.scale.set(1.1, 0.7, 0.5);
+    cheekL.position.set(-0.36, 2.36, 0.6);
+    cat.add(cheekL);
+    const cheekR = cheekL.clone();
+    cheekR.position.x = 0.36;
+    cat.add(cheekR);
+
+    const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), catWhite);
     muzzle.scale.set(1.1, 0.8, 0.7);
-    muzzle.position.set(0, 2.05, 0.55);
+    muzzle.position.set(0, 2.38, 0.7);
     cat.add(muzzle);
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xd98b8b }));
-    nose.position.set(0, 2.08, 0.68);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), new THREE.MeshStandardMaterial({ color: 0xd98b8b, roughness: 0.7 }));
+    nose.scale.set(1.25, 0.8, 0.8);
+    nose.position.set(0, 2.42, 0.85);
     cat.add(nose);
-    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 1.5, 10), catFur);
-    tail.position.set(0, 0.9, -0.9);
-    tail.rotation.x = 0.9;
+
+    // 卷在身侧的尾巴
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.55, 0.5, -0.2),
+      new THREE.Vector3(1.12, 0.38, -0.35),
+      new THREE.Vector3(1.3, 0.55, -0.95),
+      new THREE.Vector3(1.0, 0.95, -1.15),
+      new THREE.Vector3(0.7, 1.1, -0.9),
+    ]);
+    const tail = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.13, 10, false), catFur);
+    tail.castShadow = true;
     cat.add(tail);
   }
   scene.add(cat);
-  const catPaw = cat.children.find(o => o.geometry && o.geometry.type === 'SphereGeometry' && o.position.y < 0.5);
+  const catPaw = cat.children.find(o => o.geometry && o.geometry.type === 'SphereGeometry' && o.position.y < 0.6);
   const catPawBase = catPaw ? catPaw.position.clone() : new THREE.Vector3();
 
   // ---------- 音效 ----------
@@ -599,6 +724,7 @@ export function start(L) {
     dragStart = { x: e.clientX, y: e.clientY };
     dragNow = { ...dragStart };
     hintEl.classList.add('off');
+    if (heldStone) heldStone.visible = true;
     dirty = true;
   }, { passive: false });
 
@@ -614,9 +740,6 @@ export function start(L) {
       audio.play('stretch', { pitch: clamp(0.8 + pull / 500, 0.8, 1.5) });
     }
     updateSling(dx, dy);
-    const pow = clamp(pull / MAX_PULL_PX, 0, 1);
-    const aim = Math.atan2(-dx, dy);
-    updatePrediction(aim, pow);
     dirty = true;
   });
 
@@ -624,7 +747,7 @@ export function start(L) {
     if (!dragging) return;
     dragging = false;
     updateSling(0, 0);
-    hidePrediction();
+    if (heldStone) heldStone.visible = false;
     const dx = dragNow.x - dragStart.x;
     const dy = dragNow.y - dragStart.y;
     const pull = Math.hypot(dx, dy);
