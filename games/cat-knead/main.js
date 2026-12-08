@@ -479,6 +479,18 @@ export function start(L) {
       toe.castShadow = true;
       g.add(toe);
     }
+    // 粉色肉垫（掌垫 + 四颗趾豆，抬爪时能看到）
+    const padPinkMat = new THREE.MeshStandardMaterial({ color: 0xe89aa2, roughness: 0.6 });
+    const metaPad = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 10), padPinkMat);
+    metaPad.scale.set(1.12, 0.5, 1.0);
+    metaPad.position.set(0, -0.272, -0.15);
+    g.add(metaPad);
+    for (let i = 0; i < 4; i++) {
+      const bean = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), padPinkMat);
+      bean.scale.set(1, 0.5, 1.15);
+      bean.position.set((i - 1.5) * 0.145, -0.305, -0.41);
+      g.add(bean);
+    }
     const claws = [];
     const cg = new THREE.ConeGeometry(0.02, 0.07, 8);
     cg.rotateX(-Math.PI / 2 - 0.4);

@@ -371,77 +371,188 @@ export function start(L) {
   }
   scene.add(cushion);
 
+  // 猫脸：2D 画布手绘（happy=true 画成眯眼笑），贴在永远正对镜头的牌子上
+  function makeCatFaceTexture(happy) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 512;
+    const g = c.getContext('2d');
+    const FUR = '#e4ab72', FUR_DARK = '#c4854e', RIM = '#9a5f30';
+    const PINK = '#f4adb8', PINK_D = '#e28e9c';
+    g.lineJoin = 'round';
+
+    // 耳朵（先画，压在头后面）
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(256 + s * 62, 224);
+      g.quadraticCurveTo(256 + s * 58, 92, 256 + s * 124, 60);
+      g.quadraticCurveTo(256 + s * 176, 104, 256 + s * 166, 200);
+      g.quadraticCurveTo(256 + s * 116, 214, 256 + s * 62, 224);
+      g.closePath();
+      g.fillStyle = FUR;
+      g.fill();
+      g.lineWidth = 7;
+      g.strokeStyle = RIM;
+      g.stroke();
+      g.beginPath();
+      g.moveTo(256 + s * 90, 198);
+      g.quadraticCurveTo(256 + s * 90, 122, 256 + s * 128, 92);
+      g.quadraticCurveTo(256 + s * 158, 128, 256 + s * 146, 182);
+      g.closePath();
+      g.fillStyle = PINK;
+      g.fill();
+    }
+
+    // 头
+    g.beginPath();
+    g.ellipse(256, 302, 174, 160, 0, 0, Math.PI * 2);
+    g.fillStyle = FUR;
+    g.fill();
+    g.lineWidth = 7;
+    g.strokeStyle = RIM;
+    g.stroke();
+
+    // 顶光 + 边缘暗
+    const sh = g.createRadialGradient(198, 246, 30, 256, 302, 210);
+    sh.addColorStop(0, 'rgba(255,240,205,0.28)');
+    sh.addColorStop(1, 'rgba(150,84,38,0.14)');
+    g.fillStyle = sh;
+    g.beginPath();
+    g.ellipse(256, 302, 174, 160, 0, 0, Math.PI * 2);
+    g.fill();
+
+    // 额头虎斑
+    g.strokeStyle = FUR_DARK;
+    g.lineCap = 'round';
+    g.lineWidth = 15;
+    for (const [dx, len] of [[-48, 30], [0, 42], [48, 30]]) {
+      g.beginPath();
+      g.moveTo(256 + dx, 170);
+      g.lineTo(256 + dx * 0.82, 170 + len);
+      g.stroke();
+    }
+
+    // 脸颊绒毛
+    g.fillStyle = FUR;
+    for (const s of [-1, 1]) {
+      for (const [dy, r] of [[-34, 24], [4, 30], [42, 24]]) {
+        g.beginPath();
+        g.moveTo(256 + s * 158, 302 + dy);
+        g.lineTo(256 + s * (170 + r), 302 + dy - r * 0.6);
+        g.lineTo(256 + s * (170 + r), 302 + dy + r * 0.6);
+        g.closePath();
+        g.fill();
+      }
+    }
+
+    // 白口罩（嘴周）+ 下巴
+    g.fillStyle = '#fdf8ee';
+    g.beginPath();
+    g.ellipse(256, 352, 98, 68, 0, 0, Math.PI * 2);
+    g.fill();
+    g.beginPath();
+    g.ellipse(256, 400, 72, 42, 0, 0, Math.PI * 2);
+    g.fill();
+
+    // 眼睛：平时大圆眼带双高光；happy 时弯弯眯眼笑
+    for (const s of [-1, 1]) {
+      const ex = 256 + s * 80, ey = 290;
+      if (happy) {
+        g.beginPath();
+        g.moveTo(ex - 30, ey + 12);
+        g.quadraticCurveTo(ex, ey - 36, ex + 30, ey + 12);
+        g.lineWidth = 13;
+        g.strokeStyle = '#3d281a';
+        g.stroke();
+      } else {
+        g.beginPath();
+        g.ellipse(ex, ey, 30, 36, 0, 0, Math.PI * 2);
+        g.fillStyle = '#3d281a';
+        g.fill();
+        g.beginPath();
+        g.ellipse(ex - 10, ey - 13, 11, 13, -0.35, 0, Math.PI * 2);
+        g.fillStyle = '#ffffff';
+        g.fill();
+        g.beginPath();
+        g.arc(ex + 11, ey + 14, 5, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+
+    // 腮红
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.ellipse(256 + s * 126, 344, 27, 14, 0, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(240,126,140,0.4)';
+      g.fill();
+    }
+
+    // 鼻子
+    g.beginPath();
+    g.moveTo(242, 344);
+    g.lineTo(270, 344);
+    g.quadraticCurveTo(262, 366, 256, 366);
+    g.quadraticCurveTo(250, 366, 242, 344);
+    g.closePath();
+    g.fillStyle = PINK_D;
+    g.fill();
+
+    // ω 嘴
+    g.strokeStyle = '#7c4a2e';
+    g.lineWidth = 5;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(256, 368);
+    g.lineTo(256, 376);
+    g.moveTo(256, 376);
+    g.quadraticCurveTo(246, 392, 232, 380);
+    g.moveTo(256, 376);
+    g.quadraticCurveTo(266, 392, 280, 380);
+    g.stroke();
+
+    // 胡须
+    g.strokeStyle = 'rgba(255,251,243,0.95)';
+    g.lineWidth = 4;
+    for (const s of [-1, 1]) {
+      for (const [dy, len, lift] of [[-14, 62, -16], [2, 72, 0], [18, 62, 16]]) {
+        g.beginPath();
+        g.moveTo(256 + s * 92, 346 + dy);
+        g.quadraticCurveTo(256 + s * (92 + len * 0.6), 346 + dy + lift * 0.5, 256 + s * (92 + len), 346 + dy + lift);
+        g.stroke();
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    return tex;
+  }
+
   const cat = new THREE.Group();
   cat.position.set(0, 0.4, -8.3);
   cat.scale.setScalar(1.15);
   let pawR = null;
   {
     const body = new THREE.Mesh(new THREE.SphereGeometry(1.0, 28, 20), catFur);
-    body.scale.set(1, 1.18, 0.88);
+    body.scale.set(1.04, 1.18, 0.9);
     body.position.y = 1.2;
     body.castShadow = true;
     cat.add(body);
     const bodyShell = new THREE.Mesh(new THREE.SphereGeometry(1.06, 22, 16), catFurSoft);
-    bodyShell.scale.set(1, 1.18, 0.88);
+    bodyShell.scale.set(1.04, 1.18, 0.9);
     bodyShell.position.y = 1.2;
     cat.add(bodyShell);
     const chest = new THREE.Mesh(new THREE.SphereGeometry(0.58, 18, 14), catWhite);
-    chest.scale.set(1, 1.25, 0.55);
-    chest.position.set(0, 1.45, 0.64);
+    chest.scale.set(1, 1.3, 0.55);
+    chest.position.set(0, 1.44, 0.62);
     cat.add(chest);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.78, 28, 20), catFur);
-    head.position.y = 2.55;
-    head.castShadow = true;
-    cat.add(head);
-    const headShell = new THREE.Mesh(new THREE.SphereGeometry(0.83, 22, 16), catFurSoft);
-    headShell.position.y = 2.55;
-    cat.add(headShell);
     for (const sx of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.27, 0.52, 5), catFur);
-      ear.position.set(sx * 0.46, 3.2, -0.02);
-      ear.rotation.set(0.1, Math.PI / 4, sx * 0.12);
-      ear.castShadow = true;
-      cat.add(ear);
-      const inner = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.34, 5), new THREE.MeshStandardMaterial({ color: 0xd9908a, roughness: 1 }));
-      inner.position.set(sx * 0.46, 3.16, 0.06);
-      inner.rotation.set(0.1, Math.PI / 4, sx * 0.12);
-      cat.add(inner);
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), new THREE.MeshBasicMaterial({ color: 0x201d1a }));
-      eye.position.set(sx * 0.29, 2.64, 0.7);
-      cat.add(eye);
-      const glint = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-      glint.position.set(sx * 0.29 + 0.035, 2.68, 0.79);
-      cat.add(glint);
       const paw = new THREE.Mesh(new THREE.SphereGeometry(0.23, 14, 10), catWhite);
       paw.scale.set(1.15, 0.72, 1.4);
       paw.position.set(sx * 0.5, 0.46, 0.82);
       paw.castShadow = true;
       cat.add(paw);
       if (sx === 1) pawR = paw;
-      const wg = new THREE.BufferGeometry();
-      const pts = [];
-      for (let k = 0; k < 3; k++) {
-        const y = 2.5 - k * 0.09;
-        pts.push(sx * 0.18, y, 0.76, sx * 0.85, y + 0.03 - k * 0.02, 0.72);
-      }
-      wg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3));
-      cat.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 })));
     }
-    const cheekL = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10), catWhite);
-    cheekL.scale.set(1.1, 0.7, 0.5);
-    cheekL.position.set(-0.36, 2.36, 0.6);
-    cat.add(cheekL);
-    const cheekR = cheekL.clone();
-    cheekR.position.x = 0.36;
-    cat.add(cheekR);
-    const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), catWhite);
-    muzzle.scale.set(1.1, 0.8, 0.7);
-    muzzle.position.set(0, 2.38, 0.7);
-    cat.add(muzzle);
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), new THREE.MeshStandardMaterial({ color: 0xd98b8b, roughness: 0.7 }));
-    nose.scale.set(1.25, 0.8, 0.8);
-    nose.position.set(0, 2.42, 0.85);
-    cat.add(nose);
     const curve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0.55, 0.5, -0.2),
       new THREE.Vector3(1.12, 0.38, -0.35),
@@ -453,9 +564,20 @@ export function start(L) {
     tail.castShadow = true;
     cat.add(tail);
   }
+  // 猫脸告示牌：画布贴图 + 永远正对镜头（原站 cat.png 的同款手法，但脸是我们自己画的）
+  const catFaceTex = makeCatFaceTexture(false);
+  const catHappyTex = makeCatFaceTexture(true);
+  const catFaceMat = new THREE.MeshBasicMaterial({
+    map: catFaceTex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, toneMapped: false,
+  });
+  const catFace = new THREE.Mesh(new THREE.PlaneGeometry(2.45, 2.45), catFaceMat);
+  catFace.position.set(0, 3.02, 0.72);
+  cat.add(catFace);
+  catFace.lookAt(camera.position);
   scene.add(cat);
   const catPawBase = pawR ? pawR.position.clone() : new THREE.Vector3();
   const catFx = { bounce: 0, shake: 0 };
+  let catClock = 0, blinkAt = 2.4 + Math.random() * 2, blinkEnd = -1;
 
   // ---------- 粒子（毡尘 / 火花） ----------
   const FX_N = 240;
@@ -974,6 +1096,17 @@ export function start(L) {
     cat.position.y = 0.4 + Math.sin(catFx.bounce * Math.PI) * 0.18;
     cat.rotation.z = Math.sin(performance.now() * 0.03) * catFx.shake * 0.08;
 
+    // 猫脸：平时偶尔眨眼，得意蹦跳时换成眯眼笑
+    catClock += dt;
+    let happyFace = catFx.bounce > 0;
+    if (!happyFace) {
+      if (catClock >= blinkAt) { blinkEnd = catClock + 0.14; blinkAt = catClock + 2.4 + Math.random() * 3.2; }
+      happyFace = catClock < blinkEnd;
+    }
+    const wantTex = happyFace ? catHappyTex : catFaceTex;
+    const faceChanged = catFaceMat.map !== wantTex;
+    catFaceMat.map = wantTex;
+
     // 猫爪：猫的回合伸出去按住皮兜，平时收在身前
     if (pawR) {
       let target = catPawBase;
@@ -994,7 +1127,8 @@ export function start(L) {
       || Math.abs(slingB.pv) > 0.02 || Math.abs(slingW.pv) > 0.02
       || (pawR && pawR.position.distanceTo(catPawBase) > 0.005);
 
-    if (animating || dirty) {
+    if (animating || dirty || faceChanged) {
+      catFace.lookAt(camera.position);
       syncStones(alpha);
       renderer.render(scene, camera);
       dirty = false;
