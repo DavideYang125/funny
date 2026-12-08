@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { makeStore, initI18n, autoLang, SITE_DICT } = await import('./common.js');
+const { makeStore, initI18n, autoLang, SITE_DICT, makeAudio } = await import('./common.js');
 
 test('makeStore 无 localStorage 环境不抛错，get 返回默认值', () => {
   const s = makeStore('x'); // Node 无 window/localStorage —— 不得抛
@@ -84,4 +84,12 @@ test('SITE_DICT 含全站词条且 zh/en 都有', () => {
     assert.ok(key in SITE_DICT.zh, `SITE_DICT.zh 缺 ${key}`);
     assert.ok(key in SITE_DICT.en, `SITE_DICT.en 缺 ${key}`);
   }
+});
+
+test('makeAudio 无 window 环境不抛错，ensure/play 静默返回', () => {
+  const a = makeAudio('t'); // Node 无 window —— 不得抛
+  a.registerSounds({ x: () => {} });
+  assert.equal(a.ensure(), null);
+  a.play('x'); // 无声环境下静默跳过，不得抛
+  assert.equal(a.ctx, null);
 });

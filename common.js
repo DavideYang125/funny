@@ -188,9 +188,45 @@ export function makeAudio(prefix) {
   const store = makeStore(prefix);
   const synth = {}; // name => (ctx, dest, opts) => void
   let ctx = null;
+  let unlocked = false;
+
+  // 手机静音开关绕过（原站同款手法）：
+  // iOS 的硬件静音拨片会把 Web Audio 一起静音，需要把页面的音频会话标记成「播放类」。
+  function unmuteIOS() {
+    // 新 Safari：AudioSession API，声明自己是播放类内容，静音键不再屏蔽
+    try {
+      if (navigator.audioSession) { navigator.audioSession.type = 'playback'; return; }
+    } catch { /* 忽略 */ }
+    // 旧系统：循环播放一段 0.1s 的无声 WAV，把音频会话切到播放模式（触屏设备才需要）
+    try {
+      if (!matchMedia('(pointer: coarse)').matches) return;
+      const n = 4410, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+      const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt ');
+      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+      w(36, 'data'); v.setUint32(40, n * 2, true);
+      const a = document.createElement('audio');
+      a.src = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+      a.loop = true;
+      a.setAttribute('playsinline', '');
+      a.play().catch(() => {});
+    } catch { /* 忽略 */ }
+  }
 
   const ensure = () => {
     if (typeof window === 'undefined') return null;
+    if (!unlocked) {
+      unlocked = true;
+      unmuteIOS();
+      // 任何手势都尝试唤醒：不只画布，点按钮/下拉框也能解锁音频
+      if (!window.__audioWakeBound) {
+        window.__audioWakeBound = true;
+        for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click']) {
+          addEventListener(ev, () => { ensure(); }, { capture: true, passive: true });
+        }
+      }
+    }
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
