@@ -1080,6 +1080,7 @@ export function start(L) {
     const again = phase === 'baked';
     bakeBtn.textContent = i18n.t(again ? 'again' : 'bake');
     bakeBtn.disabled = phase === 'baking' || phase === 'swap';
+    shareBtn.textContent = i18n.t('share');
     shareBtn.hidden = !again;
   }
   bakeBtn.addEventListener('click', () => {

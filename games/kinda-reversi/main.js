@@ -26,7 +26,6 @@ export function start(L) {
   const rLabel = document.getElementById('r-label');
   const rResult = document.getElementById('r-result');
   const rCount = document.getElementById('r-count');
-  const shareBtn = document.getElementById('share');
   const againBtn = document.getElementById('again');
 
   // ---------- 渲染器 / 相机 ----------
@@ -714,7 +713,6 @@ export function start(L) {
   function applyLang() {
     document.title = i18n.t('title');
     hintEl.textContent = i18n.t('hint');
-    shareBtn.textContent = i18n.t('shareBtn');
     againBtn.textContent = i18n.t('playAgain');
     rLabel.textContent = i18n.t('result');
     updateStatus();
@@ -727,7 +725,6 @@ export function start(L) {
     const key = res.b > res.w ? 'win' : res.b < res.w ? 'lose' : 'draw';
     rResult.textContent = i18n.t(key);
     rCount.textContent = i18n.t('count', res.b, res.w);
-    shareBtn.textContent = i18n.t('shareBtn');
     againBtn.textContent = i18n.t('playAgain');
   }
 
@@ -883,14 +880,6 @@ export function start(L) {
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
 
-  shareBtn.addEventListener('click', () => {
-    if (!lastResult) return;
-    const key = lastResult.b > lastResult.w ? 'win' : lastResult.b < lastResult.w ? 'lose' : 'draw';
-    const text = i18n.t('share', lastResult.b, lastResult.w, i18n.t(key));
-    const url = 'https://x.com/intent/post?text=' + encodeURIComponent(text)
-      + '&url=' + encodeURIComponent(location.href);
-    window.open(url, '_blank', 'noopener');
-  });
   againBtn.addEventListener('click', reset);
 
   window.addEventListener('resize', () => {

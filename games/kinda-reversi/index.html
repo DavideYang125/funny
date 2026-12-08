@@ -129,7 +129,6 @@
       <p class="rresult" id="r-result"></p>
       <p class="rcount" id="r-count"></p>
       <div class="rbtns">
-        <button id="share" class="pill" type="button"></button>
         <button id="again" class="pill" type="button"></button>
       </div>
     </div>
@@ -150,8 +149,6 @@
         draw: '平局',
         result: '对局结束',
         count: (b, w) => `黑 ${b} · 白 ${w}`,
-        shareBtn: '分享',
-        share: (b, w, r) => `在《弹弓黑白棋》里我${r}，黑 ${b} 白 ${w}！`,
         playAgain: '再来一局',
       },
       en: {
@@ -165,8 +162,6 @@
         draw: 'Draw',
         result: 'Game over',
         count: (b, w) => `Black ${b} · White ${w}`,
-        shareBtn: 'Share',
-        share: (b, w, r) => `I ${r} in Kinda Reversi — Black ${b}, White ${w}!`,
         playAgain: 'Play again',
       },
     };

@@ -84,20 +84,12 @@
       pointer-events: none;
     }
     #hint.off { opacity: 0; }
-
-    #share {
-      position: fixed;
-      right: calc(14px + env(safe-area-inset-right));
-      bottom: calc(20px + env(safe-area-inset-bottom));
-      z-index: 9;
-    }
   </style>
 </head>
 <body>
   <canvas id="cv" aria-label="endless bubble wrap"></canvas>
   <div id="count"></div>
   <div id="hint"></div>
-  <button id="share" class="pill" type="button"></button>
 
   <script type="module">
     import { start } from './main.js';
@@ -108,16 +100,12 @@
         back: '← 返回首页',
         hint: '按气泡，啵啵啵；双指拖动去更远',
         count: n => `已捏 ${n} 个`,
-        shareBtn: '分享',
-        share: n => `我已经捏爆了 ${n} 个气泡，来比比？`,
       },
       en: {
         title: 'Endless Bubble Wrap',
         back: '← Back',
         hint: 'Tap bubbles to pop; drag with two fingers to explore',
         count: n => `${n} popped`,
-        shareBtn: 'Share',
-        share: n => `I popped ${n} bubbles in Endless Bubble Wrap!`,
       },
     };
 

@@ -19,7 +19,6 @@ export function start(L) {
   const canvas = document.getElementById('cv');
   const countEl = document.getElementById('count');
   const hintEl = document.getElementById('hint');
-  const shareBtn = document.getElementById('share');
 
   let lang = i18n.lang;
   const fmt = n => new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'zh-CN', {
@@ -250,7 +249,6 @@ export function start(L) {
     lang = i18n.lang;
     document.title = i18n.t('title');
     hintEl.textContent = i18n.t('hint');
-    shareBtn.textContent = i18n.t('shareBtn');
     updateCounter();
     dirty = true;
   }
@@ -432,14 +430,6 @@ export function start(L) {
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
   canvas.addEventListener('lostpointercapture', endPointer);
-
-  shareBtn.addEventListener('click', () => {
-    const n = baseCount + core.total();
-    const text = i18n.t('share', fmt(n));
-    const url = 'https://x.com/intent/post?text=' + encodeURIComponent(text)
-      + '&url=' + encodeURIComponent(location.href);
-    window.open(url, '_blank', 'noopener');
-  });
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;

@@ -28,7 +28,6 @@ export function start(L) {
   const rBest = document.getElementById('r-best');
   const rNew = document.getElementById('r-new');
   const retryBtn = document.getElementById('retry');
-  const shareBtn = document.getElementById('share');
 
   let lang = i18n.lang;
   const fmt = n => new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'zh-CN', {
@@ -445,7 +444,6 @@ export function start(L) {
     document.title = i18n.t('title');
     hintEl.textContent = i18n.t('chargeHint');
     retryBtn.textContent = i18n.t('retry');
-    shareBtn.textContent = i18n.t('shareBtn');
     rUnit.textContent = i18n.t('unit');
     if (lastResult) renderPanel(lastResult);
     else {
@@ -465,7 +463,6 @@ export function start(L) {
     rNew.hidden = !res.isNew;
     rNew.textContent = res.isNew ? i18n.t('newBest') : '';
     retryBtn.textContent = i18n.t('retry');
-    shareBtn.textContent = i18n.t('shareBtn');
   }
 
   function reset() {
@@ -585,13 +582,6 @@ export function start(L) {
   }
 
   retryBtn.addEventListener('click', resetCameraAndState);
-  shareBtn.addEventListener('click', () => {
-    if (!lastResult) return;
-    const text = i18n.t('share', fmt(lastResult.h));
-    const url = 'https://x.com/intent/post?text=' + encodeURIComponent(text)
-      + '&url=' + encodeURIComponent(location.href);
-    window.open(url, '_blank', 'noopener');
-  });
 
   // ---------- 输入 ----------
   canvas.addEventListener('pointerdown', e => {
