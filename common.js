@@ -184,11 +184,45 @@ export function renderHeader({ prefix }) {
 // ---------- Web Audio 骨架 ----------
 // 各游戏用 registerSounds(sounds) 注册合成器表：{ name: (ctx, dest, opts) => void }
 // play(name, opts)：声音开关关闭时静默跳过；AudioContext suspended 时先尝试 resume（需在手势后）。
+// 部分老 WebView（如 Via 等轻量浏览器的内核）的 AudioContext 永远唤不醒：
+// 检测到后自动切换到 HTML5 兜底——用 OfflineAudioContext 把音效离线渲染成 WAV，<audio> 播放。
+
+// 尾部静音裁剪（离线渲染出的 WAV 用）：去掉渲染尾部的数字零，留一点呼吸
+export function trimTail(samples, threshold = 0.0015, pad = 900) {
+  let last = -1;
+  for (let i = samples.length - 1; i >= 0; i--) {
+    if (Math.abs(samples[i]) > threshold) { last = i; break; }
+  }
+  const end = Math.min(samples.length, last + 1 + pad);
+  return samples.slice(0, Math.max(0, end));
+}
+
+// 单声道 Float32 → 16-bit PCM WAV（供 HTML5 兜底播放）
+export function encodeWav(samples, sampleRate) {
+  const n = samples.length;
+  const buf = new ArrayBuffer(44 + n * 2);
+  const v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sampleRate, true); v.setUint32(28, sampleRate * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+  }
+  return buf;
+}
+
 export function makeAudio(prefix) {
   const store = makeStore(prefix);
   const synth = {}; // name => (ctx, dest, opts) => void
   let ctx = null;
   let unlocked = false;
+  let mode = 'auto'; // auto → webaudio | html5（AudioContext 唤不醒时兜底）
+  let sawGesture = false;
+  let gestureAt = 0;
 
   // 手机静音开关绕过（原站同款手法）：
   // iOS 的硬件静音拨片会把 Web Audio 一起静音，需要把页面的音频会话标记成「播放类」。
@@ -223,7 +257,11 @@ export function makeAudio(prefix) {
       if (!window.__audioWakeBound) {
         window.__audioWakeBound = true;
         for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click']) {
-          addEventListener(ev, () => { ensure(); }, { capture: true, passive: true });
+          addEventListener(ev, () => {
+            sawGesture = true;
+            gestureAt = performance.now();
+            ensure();
+          }, { capture: true, passive: true });
         }
       }
     }
@@ -236,17 +274,71 @@ export function makeAudio(prefix) {
     return ctx;
   };
 
-  return {
+  // ---- HTML5 兜底：把音效离线渲染成 WAV，用 <audio> 元素池播放 ----
+  const POOL_N = 8;
+  const wavCache = new Map(); // name → blob URL
+  let pool = null, poolI = 0;
+
+  async function wavFor(name) {
+    if (typeof window === 'undefined') return null;
+    if (wavCache.has(name)) return wavCache.get(name);
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const fn = synth[name];
+    if (!OAC || !fn) return null;
+    try {
+      const sr = 22050;
+      const off = new OAC(1, sr * 8, sr); // 最长渲染 8s，各音效都有限长
+      fn(off, off.destination, {});
+      const rendered = await off.startRendering();
+      const url = URL.createObjectURL(new Blob([encodeWav(trimTail(rendered.getChannelData(0)), sr)], { type: 'audio/wav' }));
+      wavCache.set(name, url);
+      return url;
+    } catch { return null; }
+  }
+
+  function playHtml5(name) {
+    wavFor(name).then(url => {
+      if (!url) return;
+      if (!pool) {
+        pool = [];
+        for (let i = 0; i < POOL_N; i++) pool.push(new Audio());
+      }
+      const a = pool[poolI++ % POOL_N];
+      a.src = url;
+      try { a.currentTime = 0; } catch { /* 元数据未就绪时不可 seek，忽略 */ }
+      a.play().catch(() => {});
+    }).catch(() => {});
+  }
+
+  const api = {
     registerSounds(map) { Object.assign(synth, map); },
     ensure,
     play(name, opts) {
       if (!store.get('sound', true)) return;
+      if (mode === 'html5') { playHtml5(name); return; }
       const c = ensure();
-      if (!c || !synth[name]) return;
+      if (!c) { mode = 'html5'; playHtml5(name); return; }
+      if (c.state !== 'running') {
+        // 有过手势却一直唤不醒（老 WebView 的 AudioContext 永远 suspended）→ 永久切 <audio> 兜底
+        if (sawGesture && performance.now() - gestureAt > 400) { mode = 'html5'; playHtml5(name); }
+        return;
+      }
+      mode = 'webaudio';
+      if (!synth[name]) return;
       try { synth[name](c, c.destination, opts || {}); } catch { /* 音效失败不影响游戏 */ }
     },
     get ctx() { return ctx; },
   };
+  // 挂到 window 方便真机排查（手机上无控制台时可用 adb / 远程调试读取）
+  if (typeof window !== 'undefined') {
+    window.__audio = api;
+    api.__debug = {
+      get mode() { return mode; },
+      setMode(m) { mode = m; },
+      wavFor,
+    };
+  }
+  return api;
 }
 
 // ---------- 移动端输入卫生 ----------

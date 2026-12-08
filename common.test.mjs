@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { makeStore, initI18n, autoLang, SITE_DICT, makeAudio } = await import('./common.js');
+const { makeStore, initI18n, autoLang, SITE_DICT, makeAudio, trimTail, encodeWav } = await import('./common.js');
 
 test('makeStore 无 localStorage 环境不抛错，get 返回默认值', () => {
   const s = makeStore('x'); // Node 无 window/localStorage —— 不得抛
@@ -90,6 +90,36 @@ test('makeAudio 无 window 环境不抛错，ensure/play 静默返回', () => {
   const a = makeAudio('t'); // Node 无 window —— 不得抛
   a.registerSounds({ x: () => {} });
   assert.equal(a.ensure(), null);
-  a.play('x'); // 无声环境下静默跳过，不得抛
+  a.play('x'); // 无声环境下静默跳过（内部走 html5 兜底分支，无 window 也不得抛）
   assert.equal(a.ctx, null);
+});
+
+test('trimTail 去掉尾部静音并保留呼吸 pad', () => {
+  const s = new Float32Array([0, 0.5, 0.3, 0, 0, 0, 0, 0]);
+  const t = trimTail(s, 0.0015, 3);
+  assert.equal(t.length, 6); // 最后非静音 idx=2 → 2+1+3
+  assert.equal(t[1], 0.5);
+});
+
+test('trimTail 全静音时返回极短输出', () => {
+  const t = trimTail(new Float32Array(10), 0.0015, 2);
+  assert.ok(t.length <= 3); // last=-1 → max(0, -1+1+2)=2
+});
+
+test('encodeWav 生成合法的 16-bit 单声道 PCM WAV', () => {
+  const buf = encodeWav(new Float32Array([0, 0.5, -0.5, 1]), 22050);
+  const v = new DataView(buf);
+  assert.equal(buf.byteLength, 44 + 4 * 2);
+  assert.equal(v.getUint32(0, true), 0x46464952);   // 'RIFF'
+  assert.equal(v.getUint32(8, true), 0x45564157);   // 'WAVE'
+  assert.equal(v.getUint32(12, true), 0x20746d66);  // 'fmt '
+  assert.equal(v.getUint16(20, true), 1);           // PCM
+  assert.equal(v.getUint16(22, true), 1);           // 单声道
+  assert.equal(v.getUint32(24, true), 22050);       // 采样率
+  assert.equal(v.getUint32(28, true), 22050 * 2);   // 字节率
+  assert.equal(v.getUint16(32, true), 2);           // 块对齐
+  assert.equal(v.getUint16(34, true), 16);           // 位深
+  assert.equal(v.getUint32(40, true), 4 * 2);       // data 字节数
+  assert.equal(v.getInt16(44 + 2 * 2, true), -0.5 * 0x8000); // 负数采样补码
+  assert.equal(v.getInt16(44 + 3 * 2, true), 0x7FFF);         // 削顶到 1.0
 });
