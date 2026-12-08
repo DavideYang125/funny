@@ -1,7 +1,7 @@
 // games/cat-knead/main.js — 猫爪揉面团、揉捏进度、烘烤（渲染与交互层）
 // 面团是会形变的网格：预揉的凹凸随揉捏变光滑；按过的地方留下爪印、擦掉面粉、变湿润。
 // 烤的就是你揉的那块面团：着色器上烤色 + 膨起 + 蒸汽。
-import * as THREE from '../../vendor/three/build/three.module.js';
+import * as THREE from '../../vendor/three/build/three.module.min.js';
 import { RoomEnvironment } from '../../vendor/three/addons/environments/RoomEnvironment.js';
 import { initI18n, renderHeader, makeAudio, preventLongPressDefaults } from '../../common.js';
 

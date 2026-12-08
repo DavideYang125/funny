@@ -1,6 +1,6 @@
 // games/bubble-cushion/main.js — three.js 无限气泡纸渲染层
 // core.js 负责六角网格与状态机；这里负责木桌、气泡实例、按压/平移、音效。
-import * as THREE from '../../vendor/three/build/three.module.js';
+import * as THREE from '../../vendor/three/build/three.module.min.js';
 import { initI18n, renderHeader, makeAudio, makeStore, preventLongPressDefaults } from '../../common.js';
 import { createBubbleSheet, bubbleGeometry } from './core.js';
 

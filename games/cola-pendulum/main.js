@@ -1,6 +1,6 @@
 // games/cola-pendulum/main.js — three.js 渲染与交互层
 // core.js 负责物理与计分；这里只负责场景、输入、音效、结果面板。
-import * as THREE from '../../vendor/three/build/three.module.js';
+import * as THREE from '../../vendor/three/build/three.module.min.js';
 import { initI18n, renderHeader, makeAudio, makeStore, preventLongPressDefaults } from '../../common.js';
 import { createPendulum } from './core.js';
 

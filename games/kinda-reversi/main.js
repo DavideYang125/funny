@@ -1,7 +1,7 @@
 // games/kinda-reversi/main.js — 榻榻米房间、弹弓、猫对手
 // 物理与结算全部在 core.js；这里只做场景、演出与回合驱动。
 // 棋子是双面的（黑上白下），翻面就是真实地翻个身；棋子全部静止后才开始结算。
-import * as THREE from '../../vendor/three/build/three.module.js';
+import * as THREE from '../../vendor/three/build/three.module.min.js';
 import { RoomEnvironment } from '../../vendor/three/addons/environments/RoomEnvironment.js';
 import { initI18n, renderHeader, makeAudio, preventLongPressDefaults } from '../../common.js';
 import {

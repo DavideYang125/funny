@@ -61,7 +61,7 @@ node --test "**/*.test.mjs"
 ## 技术要点
 
 - **零依赖 / 零构建**：原生 JavaScript ES modules，无框架、无包管理器、无打包产物。
-- **three.js 自托管**：`vendor/three/build/three.module.js`（r160），各页面用相对路径引用，不依赖任何 CDN/字体，墙内可访问。
+- **three.js 自托管**：`vendor/three/build/three.module.min.js`（r160 官方压缩版，670KB），各页面用相对路径引用 + `modulepreload` 并行预载，不依赖任何 CDN/字体，墙内可访问。
 - **音效程序化合成**：Web Audio 即时生成噪声/振荡器（风声、爆泡三层音、猫叫共振峰等），仓库里没有任何音频文件。首次用户手势时解锁 AudioContext。
 - **双语**：每页内嵌 `zh` / `en` 字典；`common.js` 的 `initI18n` 负责检测 `navigator.languages`、记忆 `localStorage.lang`、替换所有 `[data-i18n]` 文案并派发 `langchange` 事件。手动切换一次全站生效。
 - **存储**：`localStorage`，键名带游戏前缀：`cola-pendulum:best`、`bubble-cushion:total`、`cola-pendulum:sound` 等；全站共用键只有 `lang`。存储被禁用时自动静默降级，游戏照常可玩。
