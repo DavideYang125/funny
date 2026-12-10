@@ -58,6 +58,8 @@ export const SITE_DICT = {
     'game.cat-knead.desc': '猫爪踩奶揉面团，揉好烤成香面包',
     'game.kinda-reversi': '弹弓黑白棋',
     'game.kinda-reversi.desc': '用弹弓打棋子的黑白棋，对战一只猫',
+    'game.kumori-glass': '起雾玻璃',
+    'game.kumori-glass.desc': '擦开雾气看雪夜，呵口气再画一笔',
   },
   en: {
     'site.title': 'Fun Games Channel',
@@ -75,6 +77,8 @@ export const SITE_DICT = {
     'game.cat-knead.desc': 'Knead dough with cat paws, then bake it into bread',
     'game.kinda-reversi': 'Kinda Reversi',
     'game.kinda-reversi.desc': 'Reversi with a slingshot, no squares — versus a cat',
+    'game.kumori-glass': 'Foggy Window',
+    'game.kumori-glass.desc': 'Wipe the fog off a snowy night window; breathe to fog it again',
   },
 };
 

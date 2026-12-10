@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#101726"/>
+      <stop offset="0.6" stop-color="#1d2740"/>
+      <stop offset="1" stop-color="#33405c"/>
+    </linearGradient>
+    <linearGradient id="fog" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#dfe6ee" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#c3ccd8" stop-opacity="0.85"/>
+    </linearGradient>
+    <clipPath id="win"><rect x="18" y="18" width="92" height="92" rx="8"/></clipPath>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#57423a"/>
+  <rect x="18" y="18" width="92" height="92" rx="8" fill="url(#night)"/>
+  <g clip-path="url(#win)">
+    <circle cx="88" cy="38" r="9" fill="#e8ecf5"/>
+    <g fill="#ffd9a0" opacity="0.9">
+      <rect x="30" y="62" width="5" height="7"/>
+      <rect x="42" y="70" width="5" height="6"/>
+      <rect x="58" y="64" width="5" height="8"/>
+    </g>
+    <rect x="18" y="82" width="92" height="12" fill="#c7d0e2"/>
+    <ellipse cx="52" cy="96" rx="13" ry="10" fill="#e6ecf8"/>
+    <ellipse cx="52" cy="84" rx="9" ry="8" fill="#eef2fa"/>
+    <rect x="18" y="92" width="92" height="4" fill="#20242e"/>
+  </g>
+  <!-- 起雾层：擦出一道弧 -->
+  <g clip-path="url(#win)" fill="url(#fog)">
+    <rect x="18" y="18" width="92" height="92"/>
+  </g>
+  <g clip-path="url(#win)">
+    <path d="M 30 44 Q 64 30 98 44 Q 64 56 30 44 Z" fill="#33405c" opacity="0.2"/>
+    <path d="M 34 46 Q 64 33 94 46 Q 64 55 34 46 Z" fill="#f4f7fb" opacity="0.12"/>
+    <!-- 擦痕边上挂着的水珠 -->
+    <ellipse cx="98" cy="58" rx="4" ry="5" fill="#aebdd4" opacity="0.9"/>
+    <ellipse cx="30" cy="60" rx="3" ry="4" fill="#aebdd4" opacity="0.8"/>
+    <ellipse cx="64" cy="70" rx="2.4" ry="3.2" fill="#aebdd4" opacity="0.7"/>
+    <!-- 雾点 -->
+    <g fill="#eef2f8" opacity="0.55">
+      <circle cx="44" cy="86" r="1.6"/>
+      <circle cx="58" cy="92" r="1.3"/>
+      <circle cx="76" cy="84" r="1.5"/>
+      <circle cx="88" cy="92" r="1.2"/>
+      <circle cx="100" cy="78" r="1.4"/>
+      <circle cx="26" cy="80" r="1.2"/>
+    </g>
+  </g>
+  <rect x="18" y="18" width="92" height="92" rx="8" fill="none" stroke="#2c2320" stroke-width="6"/>
+</svg>
