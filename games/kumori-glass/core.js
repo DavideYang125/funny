@@ -259,19 +259,19 @@ export function createGlass(nx, ny, opts = {}) {
       const y = ny * Math.pow(rng(), 2.6), x = rng() * nx;
       splat(x, y, (0.2 + rng() * 1.1) * (1.25 - y / ny));
     }
-    // 旧滑痕：先放一批水珠跑 700 步，再让雾盖回去一部分
+    // 旧滑痕：先放一批水珠跑一段（步数够滑到底即可，多了白烧启动时间），再让雾盖回去一部分
     const nTr = Math.round(1 + (aspect * 1.2) * 1.6);
     for (let n = 0; n < nTr; n++) {
       addDrop((0.08 + rng() * 0.84) * nx, (0.55 + rng() * 0.42) * ny, 5 + rng() * 4);
       drops[drops.length - 1].wait = 0;
     }
-    for (let s = 0; s < 700; s++) stepDrops(1 / 60);
+    for (let s = 0; s < 320; s++) stepDrops(1 / 60);
     refog(22);
     for (let n = 0; n < Math.max(1, Math.round(nTr / 3)); n++) {
       addDrop((0.08 + rng() * 0.84) * nx, (0.6 + rng() * 0.37) * ny, 4.5 + rng() * 2.5);
       drops[drops.length - 1].wait = 0;
     }
-    for (let s = 0; s < 500; s++) stepDrops(1 / 60);
+    for (let s = 0; s < 220; s++) stepDrops(1 / 60);
     refog(12);
   }
 

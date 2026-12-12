@@ -9,11 +9,12 @@ import { createGlass, dropRadius } from './core.js';
 const GH = 1.2;                 // 窗玻璃高（米）
 const FR = 0.065;               // 窗框宽
 const FOV = 40;
-const GMAX = 300;               // 格子长边格数
+const GMAX = 200;               // 格子长边格数（雾场/水场分辨率；启动与每帧成本都随它平方增长）
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const rand = (a, b) => a + Math.random() * (b - a);
 
 export function start(L) {
+  const t0 = performance.now(); // 启动计时：window.__bootMs 可在真机上远程排查
   const i18n = initI18n({ zh: L.zh, en: L.en });
   const head = renderHeader({ prefix: 'kumori-glass' });
   preventLongPressDefaults();
@@ -921,5 +922,6 @@ export function start(L) {
   resize();
   renderOutside();
   renderer.render(scene, camera);
+  window.__bootMs = Math.round(performance.now() - t0);
   requestAnimationFrame(t => { last = t; frame(t); });
 }
