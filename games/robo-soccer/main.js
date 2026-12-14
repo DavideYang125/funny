@@ -16,7 +16,6 @@ const SPAWN = [[0, -2.6], [0, 2.6]]; // 玩家 / 电脑 出生点（玩家攻 +z
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const rand = (a, b) => a + Math.random() * (b - a);
-const angLerp = (a, b, t) => { let d = Math.atan2(Math.sin(b - a), Math.cos(b - a)); return a + d * t; };
 
 export function start(L) {
   const t0 = performance.now();
@@ -671,14 +670,14 @@ export function start(L) {
     const dx = e.clientX - joyOrigin.x, dy = e.clientY - joyOrigin.y;
     joyMoved = Math.max(joyMoved, Math.hypot(dx, dy));
     const d = Math.hypot(dx, dy) || 1;
-    const k = Math.min(1, d / JOY_R);
-    const nx = (dx / d) * k, ny = (dy / d) * k;
+    const m = d < 10 ? 0 : Math.min(1, (d - 6) / (JOY_R * 0.6)); // 10px 死区，约 34px 推满（原版手感）
+    const nx = dx / d * m, ny = dy / d * m;
     knobEl.style.transform = `translate(${nx * JOY_R}px, ${ny * JOY_R}px)`;
-    // 摇杆方向 → 世界坐标（相机前向 f=(sin,cos)，右向 r=(cos,-sin)；
-    // 屏幕上 = 前进，屏幕下 ny>0 = 后退）
+    // 屏幕 → 世界（原版 toWorld）：上 = 相机前 f=(sin,cos)，右 = r=(-cos,sin)
+    // （y 朝上的右手系里面朝 +z 时屏幕右是 -x）
     const cy = camYaw;
-    input.walk.x = Math.cos(cy) * nx - Math.sin(cy) * ny;
-    input.walk.z = -Math.sin(cy) * nx - Math.cos(cy) * ny;
+    input.walk.x = -Math.cos(cy) * nx - Math.sin(cy) * ny;
+    input.walk.z = Math.sin(cy) * nx - Math.cos(cy) * ny;
   });
   function endJoy(e) {
     if (e.pointerId !== joyId) return;
@@ -697,6 +696,7 @@ export function start(L) {
     if (e.code === 'KeyC') toggleCam();
   });
   addEventListener('keyup', e => input.keys.delete(e.code));
+  addEventListener('blur', () => input.keys.clear()); // 切走窗口时松开全部按键，免得机器人一直走
   kickBtn.addEventListener('pointerdown', e => { e.stopPropagation(); audio.ensure(); requestKick(sims[0]); });
   camBtn.addEventListener('click', () => toggleCam());
   restartBtn.addEventListener('click', () => { audio.ensure(); newMatch(); });
@@ -707,10 +707,11 @@ export function start(L) {
     if (input.keys.has('KeyA') || input.keys.has('ArrowLeft')) x -= 1;
     if (input.keys.has('KeyD') || input.keys.has('ArrowRight')) x += 1;
     if (x || z) {
-      const cy = camYaw;
-      // W = 屏幕上 = 相机前向 f=(sin,cos)；D = 屏幕右 = r=(cos,-sin)
-      input.walk.x = Math.cos(cy) * x + Math.sin(cy) * z;
-      input.walk.z = -Math.sin(cy) * x + Math.cos(cy) * z;
+      const l = Math.hypot(x, z), cy = camYaw;
+      x /= l; z /= l;
+      // W = 屏幕上 = 相机前 f=(sin,cos)；D = 屏幕右 = r=(-cos,sin)（y 朝上的右手系）
+      input.walk.x = -Math.cos(cy) * x + Math.sin(cy) * z;
+      input.walk.z = Math.sin(cy) * x + Math.cos(cy) * z;
     } else if (joyId === null) { input.walk.x = 0; input.walk.z = 0; }
   }
 
@@ -826,7 +827,7 @@ export function start(L) {
 
   // ---------- 比赛流程 ----------
   let state = 'load', stateT = 0, timeLeft = GAME_T, score = [0, 0], golden = false;
-  let hitStop = 0, slowT = 0;
+  let hitStop = 0, slowT = 0, lastScorer = null;
   function setState(s) { state = s; stateT = 0; }
   function fmtClock() {
     const s = Math.max(0, Math.ceil(timeLeft));
@@ -844,14 +845,19 @@ export function start(L) {
     msgTimer = dur;
   }
   function newMatch() {
-    score = [0, 0]; golden = false; timeLeft = GAME_T; readyLast = -1;
+    score = [0, 0]; golden = false; timeLeft = GAME_T; readyLast = -1; lastScorer = null;
     buildPhysics();
     restartBtn.style.display = 'none';
     updateHUD();
+    camYaw = 0; // 相机直接落位（原版 snap 同款），别从上一局的朝向荡回来
+    const hp = sims[0].parts.pelvis.body.translation();
+    camPos.set(hp.x, 2.9, hp.z - 3.5);
+    camLook.set(hp.x, 0.75, hp.z + 2.4);
     setState('ready');
   }
   function onGoal(forTeam) {
     score[forTeam]++;
+    lastScorer = forTeam;
     updateHUD();
     // 爆炸冲击波：把两台机器人都掀翻
     const b = ball.body.translation();
@@ -961,11 +967,9 @@ export function start(L) {
     if (state === 'ready') {
       const n = Math.ceil(2.8 - stateT);
       if (n !== readyLast && n >= 0) { readyLast = n; audio.play('beep', { hi: n === 0 }); if (n > 0) flashMsg(String(n), 0.7); }
-      if (stateT >= 2.8) {
-        setState('play');
-        audio.play('whistle');
-        flashMsg(T('goMsg'), 0.9);
-      }
+      const begin = () => { setState('play'); audio.play('whistle'); flashMsg(T('goMsg'), 0.9); };
+      if (input.walk.x || input.walk.z) begin(); // 推杆/按键直接开球（原版同款）
+      else if (stateT >= 2.8) begin();
     } else if (state === 'play') {
       timeLeft -= dt;
       if (timeLeft <= 0) {
@@ -1038,24 +1042,42 @@ export function start(L) {
     const hp = sims[0].parts.pelvis.body.translation();
     const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
     const back = clamp(3.1 + (aspect < 1 ? 2.0 : 0.4) / Math.max(aspect, 0.01) * 0.7, 3.1, 5.6);
-    camYaw = angLerp(camYaw, sims[0].yaw, Math.min(1, dt * (camMode === 'robot' ? 3.2 : 1.6)));
+    // 相机跟随（原版参数）：机器人镜头只在「站着且在走」时以 1.4/s 慢慢绕到背后——
+    // 跟太快会和 faceWalk 转身形成正反馈，机器人原地画圈走不出去；摔/爬时镜头不动
+    const me0 = sims[0];
+    if (camMode === 'ball') {
+      const bb = ballMesh.position;
+      const bd = Math.hypot(bb.x - hp.x, bb.z - hp.z);
+      const want = bd > 0.9 ? Math.atan2(bb.x - hp.x, bb.z - hp.z) : camYaw; // 球贴脚时保持朝向
+      camYaw += Math.atan2(Math.sin(want - camYaw), Math.cos(want - camYaw)) * (1 - Math.exp(-dt * 4));
+    } else if (me0.state === 'stand' && Math.hypot(me0.walk.x, me0.walk.z) > 0.2) {
+      camYaw += Math.atan2(Math.sin(me0.yaw - camYaw), Math.cos(me0.yaw - camYaw)) * (1 - Math.exp(-dt * 1.4));
+    }
     const rx = Math.cos(camYaw), rz = -Math.sin(camYaw); // 相机右方向
     const sh = back * 0.16;
     const eyeY = 2.1 + back * 0.24;
     const ex = hp.x - Math.sin(camYaw) * back + rx * sh;
     const ez = hp.z - Math.cos(camYaw) * back + rz * sh;
-    camPos.lerp({ x: ex, y: eyeY, z: ez }, 1 - Math.exp(-dt * 5));
+    if (state === 'goal' || state === 'over') {
+      // 进球镜头（原版同款）：切到被进球门的正面斜上方，看爆炸和被掀翻的机器人
+      const gz = lastScorer === 1 ? -1 : 1; // 玩家(0)进的球在 +z 门
+      const kk = 1 - Math.exp(-dt * 14);
+      camPos.lerp({ x: -2.2, y: 4.2, z: gz * (HZ - 8) }, kk);
+      camLook.lerp({ x: 0, y: 0.9, z: gz * (HZ - 1) }, kk);
+    } else {
+      camPos.lerp({ x: ex, y: eyeY, z: ez }, 1 - Math.exp(-dt * 5));
+      if (camMode === 'robot') {
+        camLook.lerp({ x: hp.x + Math.sin(camYaw) * 2.4, y: 0.75, z: hp.z + Math.cos(camYaw) * 2.4 }, 1 - Math.exp(-dt * 5));
+      } else {
+        const bb = ballMesh.position;
+        camLook.lerp({ x: (hp.x * 2 + bb.x) / 3, y: 0.5, z: (hp.z * 2 + bb.z) / 3 }, 1 - Math.exp(-dt * 4));
+      }
+    }
     camera.position.copy(camPos);
     if (camShake > 0.003) {
       camShake *= Math.exp(-dt * 5);
       camera.position.x += rand(-1, 1) * camShake * 0.25;
       camera.position.y += rand(-1, 1) * camShake * 0.25;
-    }
-    const bp = ballMesh.position;
-    if (camMode === 'robot') {
-      camLook.lerp({ x: hp.x + Math.sin(camYaw) * 2.4, y: 0.75, z: hp.z + Math.cos(camYaw) * 2.4 }, 1 - Math.exp(-dt * 5));
-    } else {
-      camLook.lerp({ x: (hp.x * 2 + bp.x) / 3, y: 0.5, z: (hp.z * 2 + bp.z) / 3 }, 1 - Math.exp(-dt * 4));
     }
     camera.lookAt(camLook);
     // 慢动作时轻微拉远
