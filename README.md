@@ -34,11 +34,13 @@ funny/
 ├── common.test.mjs             node:test 测试
 ├── icon.svg                    站点图标
 ├── vendor/three/               自托管 three.js r160（+ RoomEnvironment）
+├── vendor/rapier/              自托管 rapier3d-compat 0.14（WASM 内嵌，机器人足球用）
 └── games/
     └── <slug>/
         ├── index.html          游戏页面壳（内嵌本页双语字典）
         ├── main.js             three.js 场景 / 输入 / 演出
         ├── core.js             纯逻辑（无 DOM、无 three.js，可 Node 测试）
+        │                        （robo-soccer 例外：物理控制器在 robot.js，Node 直接跑 rapier 测试）
         ├── core.test.mjs       node:test 测试
         └── icon.svg            游戏图标
 ```

@@ -60,6 +60,8 @@ export const SITE_DICT = {
     'game.kinda-reversi.desc': '用弹弓打棋子的黑白棋，对战一只猫',
     'game.kumori-glass': '起雾玻璃',
     'game.kumori-glass.desc': '擦开雾气看雪夜，呵口气再画一笔',
+    'game.robo-soccer': '机器人足球',
+    'game.robo-soccer.desc': '两只摇晃的双足机器人，60 秒对抗赛',
   },
   en: {
     'site.title': 'Fun Games Channel',
@@ -79,6 +81,8 @@ export const SITE_DICT = {
     'game.kinda-reversi.desc': 'Reversi with a slingshot, no squares — versus a cat',
     'game.kumori-glass': 'Foggy Window',
     'game.kumori-glass.desc': 'Wipe the fog off a snowy night window; breathe to fog it again',
+    'game.robo-soccer': 'Robo Soccer',
+    'game.robo-soccer.desc': 'Two wobbly bipedal robots, a 60-second showdown',
   },
 };
 

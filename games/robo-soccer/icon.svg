@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <defs>
+    <linearGradient id="pitch" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a7a3c"/>
+      <stop offset="1" stop-color="#1c5e2b"/>
+    </linearGradient>
+  </defs>
+  <rect width="96" height="96" rx="20" fill="#0d1524"/>
+  <!-- 球场 -->
+  <path d="M8 30 h80 v56 a8 8 0 0 1 -8 8 H16 a8 8 0 0 1 -8 -8 Z" fill="url(#pitch)"/>
+  <g stroke="#e8f4e8" stroke-width="2.5" fill="none" opacity="0.9">
+    <path d="M8 56 h80"/>
+    <circle cx="48" cy="56" r="10"/>
+  </g>
+  <!-- 球门 -->
+  <g stroke="#f2f5f8" stroke-width="3.5" fill="none">
+    <path d="M14 30 v-14 h68 v14"/>
+  </g>
+  <!-- 足球 -->
+  <g transform="translate(64 60)">
+    <circle r="13" fill="#f4f4f2" stroke="#22262e" stroke-width="1.5"/>
+    <polygon points="0,-5 4.8,-1.5 3,4 -3,4 -4.8,-1.5" fill="#22262e"/>
+    <path d="M0 -5 l3.5 -7 M4.8 -1.5 l8 -2 M3 4 l4.5 7 M-3 4 l-4.5 7 M-4.8 -1.5 l-8 -2" stroke="#22262e" stroke-width="1.5" fill="none"/>
+  </g>
+  <!-- 机器人 -->
+  <g transform="translate(26 58)">
+    <!-- 腿 -->
+    <rect x="-9" y="10" width="6" height="12" rx="3" fill="#3a4a66"/>
+    <rect x="3" y="10" width="6" height="12" rx="3" fill="#3a4a66"/>
+    <rect x="-11" y="21" width="10" height="5" rx="2.5" fill="#59e2ff"/>
+    <rect x="1" y="21" width="10" height="5" rx="2.5" fill="#59e2ff"/>
+    <!-- 身体 -->
+    <rect x="-11" y="-6" width="22" height="17" rx="4" fill="#2f6fd8"/>
+    <rect x="-11" y="7" width="22" height="4" rx="2" fill="#59e2ff"/>
+    <!-- 手臂（一脚踢出的姿势） -->
+    <rect x="-17" y="-4" width="6" height="12" rx="3" fill="#3a4a66"/>
+    <rect x="11" y="-8" width="6" height="12" rx="3" fill="#3a4a66" transform="rotate(-30 14 -2)"/>
+    <!-- 头 -->
+    <rect x="-8" y="-22" width="16" height="13" rx="4" fill="#39415a"/>
+    <rect x="-6" y="-19" width="12" height="7" rx="2" fill="#10141c"/>
+    <circle cx="-3" cy="-15.5" r="1.6" fill="#59e2ff"/>
+    <circle cx="3" cy="-15.5" r="1.6" fill="#59e2ff"/>
+    <line x1="4" y1="-22" x2="6" y2="-28" stroke="#59e2ff" stroke-width="1.8"/>
+    <circle cx="6.4" cy="-28.6" r="1.8" fill="#59e2ff"/>
+  </g>
+</svg>

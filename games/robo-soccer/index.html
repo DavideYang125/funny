@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>机器人足球</title>
+  <link rel="icon" href="./icon.svg">
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="modulepreload" href="../../vendor/three/build/three.module.min.js">
+  <link rel="modulepreload" href="../../vendor/rapier/rapier.es.js">
+  <link rel="modulepreload" href="./robot.js">
+  <script>
+    // 最早装好错误收集（模块脚本执行前），真机无控制台时也能读到报错
+    window.__errs = [];
+    addEventListener('error', e => window.__errs.push('err: ' + e.message + ' @' + (e.filename || '') + ':' + e.lineno));
+    addEventListener('unhandledrejection', e => window.__errs.push('rej: ' + String(e.reason && e.reason.message || e.reason)));
+  </script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      max-width: none;
+      height: 100%;
+      overflow: hidden;
+      background: #0a0d16;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #cv {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+    .game-head {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: calc(10px + env(safe-area-inset-top)) 12px 0;
+      pointer-events: none;
+    }
+    .game-head .pill {
+      pointer-events: auto;
+      text-decoration: none;
+      font-size: 0.9em;
+      backdrop-filter: blur(6px);
+      background: rgb(255 255 255 / 0.8);
+    }
+    .hbtns { display: flex; gap: 8px; }
+
+    #hud {
+      position: fixed;
+      top: calc(54px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9;
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      padding: 6px 18px;
+      border-radius: 14px;
+      background: rgb(10 13 22 / 0.62);
+      backdrop-filter: blur(6px);
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+    }
+    #score { font-size: 1.5em; font-weight: bold; letter-spacing: 2px; }
+    #clock { font-size: 1.05em; color: #cfe0ff; }
+    #clock.urgent { color: #ff8877; animation: pulse 0.6s infinite alternate; }
+    @keyframes pulse { from { opacity: 1; } to { opacity: 0.45; } }
+
+    #hint {
+      position: fixed;
+      left: 50%;
+      top: calc(104px + env(safe-area-inset-top));
+      transform: translateX(-50%);
+      z-index: 9;
+      width: max-content;
+      max-width: min(88vw, 430px);
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgb(20 22 28 / 0.55);
+      color: #fff;
+      font-size: 0.92em;
+      text-align: center;
+      backdrop-filter: blur(6px);
+      transition: opacity 0.4s;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    #hint.off { opacity: 0; }
+
+    #msg {
+      position: fixed;
+      left: 50%;
+      top: 38%;
+      transform: translate(-50%, -50%) scale(0.6);
+      z-index: 12;
+      font-size: clamp(2em, 9vw, 4.2em);
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 3px 18px rgb(0 0 0 / 0.55), 0 0 2px #000;
+      opacity: 0;
+      transition: opacity 0.25s, transform 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    #msg.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+    #loading {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: grid;
+      place-items: center;
+      color: #cfe0ff;
+      font-size: 1.1em;
+      background: #0a0d16;
+      transition: opacity 0.3s;
+    }
+
+    #controls {
+      position: fixed;
+      right: calc(14px + env(safe-area-inset-right));
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      z-index: 9;
+      display: grid;
+      grid-template-columns: auto auto;
+      gap: 10px;
+      justify-items: end;
+    }
+    #controls .pill { white-space: nowrap; }
+    #kickbtn {
+      grid-column: 1 / -1;
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      font-size: 1.15em;
+      font-weight: bold;
+      background: #35507a;
+      color: #fff;
+      border-color: #35507a;
+      box-shadow: 0 4px 14px rgb(0 0 0 / 0.35);
+    }
+    #cam { padding: 10px 14px; }
+    #restart { display: none; background: #2c8a4b; color: #fff; border-color: #2c8a4b; font-weight: bold; }
+
+    #joy {
+      position: fixed;
+      z-index: 8;
+      width: 112px;
+      height: 112px;
+      margin: -56px 0 0 -56px;
+      border-radius: 50%;
+      border: 2px solid rgb(255 255 255 / 0.35);
+      background: rgb(255 255 255 / 0.08);
+      display: none;
+      pointer-events: none;
+    }
+    #knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 46px;
+      height: 46px;
+      margin: -23px 0 0 -23px;
+      border-radius: 50%;
+      background: rgb(255 255 255 / 0.55);
+      display: none;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="cv" aria-label="robo soccer"></canvas>
+
+  <div id="hud">
+    <span id="score">0 : 0</span>
+    <span id="clock">1:00</span>
+  </div>
+  <div id="hint"></div>
+  <div id="msg"></div>
+  <div id="loading">…</div>
+
+  <div id="controls">
+    <button id="kickbtn" class="pill" type="button"></button>
+    <button id="cam" class="pill" type="button"></button>
+    <button id="restart" class="pill" type="button"></button>
+  </div>
+  <div id="joy"><div id="knob"></div></div>
+
+  <script type="module">
+    import { start } from './main.js';
+
+    const L = {
+      zh: {
+        title: '机器人足球',
+        hint: '拖动走路，轻点或按右侧大按钮踢球；60 秒进球多者赢',
+        kick: '踢',
+        cam: '视角',
+        goalMsg: '进啦！！',
+        goMsg: '开球！',
+        goldenMsg: '平局 → 金球决胜，下一球直接赢！',
+        winMsg: '你赢了！',
+        loseMsg: '电脑赢了…',
+        drawMsg: '平局！',
+        restart: '再来一局',
+      },
+      en: {
+        title: 'Robo Soccer',
+        hint: 'Drag to walk; tap or hit the big button to kick. Most goals in 60s wins',
+        kick: 'KICK',
+        cam: 'Cam',
+        goalMsg: 'GOAL!!',
+        goMsg: 'GO!',
+        goldenMsg: 'Draw → golden goal. Next goal wins!',
+        winMsg: 'You win!',
+        loseMsg: 'CPU wins…',
+        drawMsg: 'Draw!',
+        restart: 'Rematch',
+      },
+    };
+
+    start(L);
+  </script>
+</body>
+</html>
